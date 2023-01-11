@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check": "bash scripts/check.sh"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.5.0",
