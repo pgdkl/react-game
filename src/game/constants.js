@@ -43,3 +43,44 @@ export const MIN_SPECIES = 3;
 
 /** Maximum number of playable species on a board (also the roster size). */
 export const MAX_SPECIES = 6;
+
+/**
+ * Recursively freezes a value and every nested object that has not been
+ * frozen yet.
+ *
+ * @template T
+ * @param {T} value Value to freeze.
+ * @returns {T} The same value, frozen.
+ */
+function deepFreeze(value) {
+  if (value && (typeof value === 'object' || typeof value === 'function') && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.keys(value)) {
+      deepFreeze(value[key]);
+    }
+  }
+  return value;
+}
+
+/**
+ * Roster of alien species. The array index is the species / colour id used
+ * throughout the engine. Each entry carries display metadata only.
+ *
+ * @type {ReadonlyArray<Readonly<{
+ *   id: string,
+ *   name: string,
+ *   colorName: string,
+ *   hex: string,
+ *   dark: string,
+ *   accent: string,
+ *   eyes: number
+ * }>>}
+ */
+export const SPECIES = deepFreeze([
+  { id: 'zog', name: 'Zog', colorName: 'Lime', hex: '#7ef29d', dark: '#17683a', accent: '#dcffe8', eyes: 2 },
+  { id: 'blip', name: 'Blip', colorName: 'Sky', hex: '#62c7ff', dark: '#145a94', accent: '#e0f5ff', eyes: 1 },
+  { id: 'zap', name: 'Zap', colorName: 'Sun', hex: '#ffd166', dark: '#966006', accent: '#fff5d6', eyes: 3 },
+  { id: 'gloop', name: 'Gloop', colorName: 'Coral', hex: '#ff7c95', dark: '#9e2142', accent: '#ffe2e9', eyes: 2 },
+  { id: 'zarn', name: 'Zarn', colorName: 'Grape', hex: '#b790ff', dark: '#52279c', accent: '#eee3ff', eyes: 1 },
+  { id: 'pox', name: 'Pox', colorName: 'Tangerine', hex: '#ffa25e', dark: '#9d470d', accent: '#ffe9d6', eyes: 3 },
+]);
