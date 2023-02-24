@@ -5,6 +5,14 @@
  * explicit uint32 state passed in and returned back to the caller.
  */
 
+import { DEFAULT_SEED } from './constants.js';
+
+/** FNV-1a 32-bit offset basis. */
+const FNV_OFFSET = 2166136261;
+
+/** FNV-1a 32-bit prime. */
+const FNV_PRIME = 16777619;
+
 /** LCG multiplier (Numerical Recipes). */
 const LCG_MULTIPLIER = 1664525;
 
@@ -13,6 +21,63 @@ const LCG_INCREMENT = 1013904223;
 
 /** Number of distinct values produced by a uint32 generator. */
 const UINT32_RANGE = 4294967296;
+
+/**
+ * Computes the FNV-1a 32-bit hash of a string of UTF-16 code units.
+ *
+ * @param {string} text Input text.
+ * @param {number} [offset=FNV_OFFSET] Hash offset basis.
+ * @returns {number} Unsigned 32-bit hash.
+ */
+function fnv1a(text, offset = FNV_OFFSET) {
+  let hash = offset >>> 0;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, FNV_PRIME) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Converts a single seed candidate into a uint32 value, or 0 when the
+ * candidate is not a usable seed.
+ *
+ * @param {unknown} seed Raw seed candidate.
+ * @returns {number} Non-zero uint32 when usable, otherwise 0.
+ */
+function seedCandidate(seed) {
+  if (typeof seed === 'number' && Number.isFinite(seed)) {
+    return Math.abs(Math.trunc(seed)) >>> 0;
+  }
+  if (typeof seed === 'string' && seed.length > 0) {
+    return fnv1a(seed);
+  }
+  return 0;
+}
+
+/**
+ * Normalises any seed-like value into a non-zero uint32.
+ *
+ * - Finite numbers: `Math.abs(Math.trunc(seed)) >>> 0`.
+ * - Strings: FNV-1a hash of their code units.
+ * - Anything else (or a zero result): the normalised fallback is used.
+ * - A zero fallback also resolves to {@link DEFAULT_SEED}.
+ *
+ * @param {unknown} seed Raw seed value.
+ * @param {unknown} [fallback=DEFAULT_SEED] Value used when `seed` yields zero.
+ * @returns {number} Non-zero uint32 seed.
+ */
+export function normalizeSeed(seed, fallback = DEFAULT_SEED) {
+  const primary = seedCandidate(seed);
+  if (primary !== 0) {
+    return primary;
+  }
+  const secondary = seedCandidate(fallback);
+  if (secondary !== 0) {
+    return secondary;
+  }
+  return DEFAULT_SEED;
+}
 
 /**
  * Coerces any value into a uint32 seed/state. Finite numbers wrap modulo
