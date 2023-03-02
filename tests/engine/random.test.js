@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_SEED } from '../../src/game/constants.js';
 import {
   nextRandom,
   normalizeRngState,
+  normalizeSeed,
   randomInt,
 } from '../../src/game/random.js';
 
@@ -126,6 +128,57 @@ describe('randomInt', () => {
     for (let state = 0; state < 500; state += 1) {
       const result = randomInt(state, 5);
       expect(result.value).toBeLessThan(5);
+    }
+  });
+});
+
+describe('normalizeSeed', () => {
+  it('normalises finite numbers to non-zero uint32 values', () => {
+    expect(normalizeSeed(1)).toBe(1);
+    expect(normalizeSeed(42)).toBe(42);
+    expect(normalizeSeed(42.9)).toBe(42);
+    expect(normalizeSeed(-42)).toBe(42);
+    expect(normalizeSeed(-42.9)).toBe(42);
+    expect(normalizeSeed(4294967296 + 5)).toBe(5);
+    expect(normalizeSeed(4294967295)).toBe(4294967295);
+    expect(normalizeSeed(Number.MAX_SAFE_INTEGER)).toBe(4294967295);
+  });
+
+  it('hashes non-empty strings with FNV-1a', () => {
+    expect(normalizeSeed('aliens')).toBe(3958569709);
+    expect(normalizeSeed('seed')).toBe(1346747564);
+    expect(normalizeSeed('First Contact')).toBe(748488261);
+    expect(normalizeSeed('hello world')).toBe(3582672807);
+    expect(normalizeSeed('0')).toBe(890022063);
+    expect(normalizeSeed('0')).not.toBe(normalizeSeed(0));
+  });
+
+  it('never returns zero and falls back for unusable seeds', () => {
+    const unusable = [0, -0, NaN, Infinity, -Infinity, '', null, undefined, true, false, {}, [], () => {}];
+    for (const seed of unusable) {
+      expect(normalizeSeed(seed)).toBe(DEFAULT_SEED);
+    }
+    expect(normalizeSeed('')).toBe(DEFAULT_SEED);
+  });
+
+  it('normalises the fallback before using it', () => {
+    expect(normalizeSeed(0, 77)).toBe(77);
+    expect(normalizeSeed(0, -77)).toBe(77);
+    expect(normalizeSeed('', 'aliens')).toBe(3958569709);
+    expect(normalizeSeed(null, 4294967296 + 9)).toBe(9);
+    expect(normalizeSeed(0, 0)).toBe(DEFAULT_SEED);
+    expect(normalizeSeed(NaN, '')).toBe(DEFAULT_SEED);
+    expect(normalizeSeed(undefined, false)).toBe(DEFAULT_SEED);
+  });
+
+  it('is deterministic and always fits in a uint32', () => {
+    for (const seed of [0, 1, -1, 12345, 987654321, 'abc', 'Zog', '123', null, {}]) {
+      const first = normalizeSeed(seed);
+      const second = normalizeSeed(seed);
+      expect(first).toBe(second);
+      expect(Number.isInteger(first)).toBe(true);
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThanOrEqual(4294967295);
     }
   });
 });
