@@ -13,6 +13,9 @@ const FNV_OFFSET = 2166136261;
 /** FNV-1a 32-bit prime. */
 const FNV_PRIME = 16777619;
 
+/** Distinct FNV offset basis used when deriving seeds. */
+const DERIVE_OFFSET = (FNV_OFFSET ^ 0x9e3779b9) >>> 0;
+
 /** LCG multiplier (Numerical Recipes). */
 const LCG_MULTIPLIER = 1664525;
 
@@ -77,6 +80,37 @@ export function normalizeSeed(seed, fallback = DEFAULT_SEED) {
     return secondary;
   }
   return DEFAULT_SEED;
+}
+
+/**
+ * Murmur3-style 32-bit finaliser used to avalanche derived seeds.
+ *
+ * @param {number} value Unsigned 32-bit input.
+ * @returns {number} Unsigned 32-bit mixed output.
+ */
+function avalanche32(value) {
+  let hash = value >>> 0;
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b) >>> 0;
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35) >>> 0;
+  hash ^= hash >>> 16;
+  return hash >>> 0;
+}
+
+/**
+ * Derives a deterministic non-zero uint32 seed from arbitrary parts.
+ *
+ * Parts are stringified, joined with `|` and hashed with FNV-1a using a
+ * distinct offset basis, then avalanched. The result is never zero.
+ *
+ * @param {...unknown} parts Seed components (strings, numbers, etc.).
+ * @returns {number} Non-zero uint32 derived seed.
+ */
+export function deriveSeed(...parts) {
+  const text = parts.map((part) => String(part)).join('|');
+  const mixed = avalanche32(fnv1a(text, DERIVE_OFFSET));
+  return mixed === 0 ? DEFAULT_SEED : mixed;
 }
 
 /**
