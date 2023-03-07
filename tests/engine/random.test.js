@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SEED } from '../../src/game/constants.js';
 import {
+  deriveSeed,
   nextRandom,
   normalizeRngState,
   normalizeSeed,
@@ -180,5 +181,51 @@ describe('normalizeSeed', () => {
       expect(first).toBeGreaterThan(0);
       expect(first).toBeLessThanOrEqual(4294967295);
     }
+  });
+});
+
+describe('deriveSeed', () => {
+  it('matches known derived seed vectors', () => {
+    expect(deriveSeed()).toBe(1243704369);
+    expect(deriveSeed('procedural', 13, 1)).toBe(621768887);
+    expect(deriveSeed('next', 42, 2)).toBe(3095211161);
+    expect(deriveSeed('procedural', 13, normalizeSeed(0))).toBe(1210931130);
+    expect(deriveSeed('seed', 1)).toBe(1528194700);
+    expect(deriveSeed('seed', 2)).toBe(4260213926);
+  });
+
+  it('is deterministic and never returns zero', () => {
+    const cases = [
+      [],
+      ['next', 1, 2],
+      ['procedural', 13, 2654435761],
+      ['a', 'b', 'c', 0, null, undefined, false],
+    ];
+    for (const parts of cases) {
+      const first = deriveSeed(...parts);
+      expect(first).toBe(deriveSeed(...parts));
+      expect(Number.isInteger(first)).toBe(true);
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThanOrEqual(4294967295);
+    }
+  });
+
+  it('varies with the parts and their order', () => {
+    const seeds = new Set([
+      deriveSeed('next', 1, 2),
+      deriveSeed('next', 2, 1),
+      deriveSeed('next', 1, 3),
+      deriveSeed('procedural', 13, 1),
+      deriveSeed('procedural', 14, 1),
+      deriveSeed('procedural', 13, 2),
+    ]);
+    expect(seeds.size).toBe(6);
+    expect(deriveSeed('a', 'b')).not.toBe(deriveSeed('ab'));
+  });
+
+  it('stringifies parts and joins them with a pipe', () => {
+    expect(deriveSeed('a', 'b')).toBe(deriveSeed('a|b'));
+    expect(deriveSeed(13, 1)).toBe(deriveSeed('13', '1'));
+    expect(deriveSeed('a', 'b')).toBe(2688485071);
   });
 });
