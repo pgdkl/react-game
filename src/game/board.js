@@ -89,3 +89,50 @@ export function parseBoard(input, speciesCount) {
   }
   return grid;
 }
+
+/**
+ * Computes the initial captured territory: the orthogonal connected
+ * component of the top-left cell `(0, 0)` that shares its colour.
+ *
+ * @param {ReadonlyArray<ReadonlyArray<number>>} board Parsed numeric board.
+ * @returns {boolean[][]} Fresh boolean grid marking the initial territory.
+ */
+export function initialCaptured(board) {
+  if (!Array.isArray(board) || board.length === 0) {
+    return [];
+  }
+  const captured = board.map((row) => (Array.isArray(row) ? row.map(() => false) : []));
+  if (!Array.isArray(board[0]) || board[0].length === 0) {
+    return captured;
+  }
+  const homeColor = board[0][0];
+  if (homeColor === undefined || homeColor === null) {
+    return captured;
+  }
+  const stack = [[0, 0]];
+  captured[0][0] = true;
+  while (stack.length > 0) {
+    const [r, c] = stack.pop();
+    const neighbours = [
+      [r - 1, c],
+      [r + 1, c],
+      [r, c - 1],
+      [r, c + 1],
+    ];
+    for (const [nr, nc] of neighbours) {
+      if (nr < 0 || nr >= board.length) {
+        continue;
+      }
+      const row = board[nr];
+      if (!Array.isArray(row) || nc < 0 || nc >= row.length) {
+        continue;
+      }
+      if (captured[nr][nc] || row[nc] !== homeColor) {
+        continue;
+      }
+      captured[nr][nc] = true;
+      stack.push([nr, nc]);
+    }
+  }
+  return captured;
+}
