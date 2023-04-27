@@ -136,3 +136,79 @@ export function initialCaptured(board) {
   }
   return captured;
 }
+
+/** Orthogonal neighbour offsets in reading order: up, down, left, right. */
+const DIRECTIONS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+
+/**
+ * Computes the result of charging the homing beam to `color` without
+ * mutating the current position.
+ *
+ * Every uncaptured cell of the chosen colour that is orthogonally
+ * connected to the captured territory (directly or through a chain of
+ * same-coloured cells) is captured. Other colours act as walls.
+ *
+ * Invalid colours (non-integer or negative) are rejected as no-ops that
+ * still return a cloned captured grid and an empty cell list.
+ *
+ * @param {ReadonlyArray<ReadonlyArray<number>>} board Parsed numeric board.
+ * @param {ReadonlyArray<ReadonlyArray<boolean>>} captured Current captured grid.
+ * @param {number} color Colour id to charge the beam with.
+ * @returns {{ captured: boolean[][], cells: Array<{ row: number, col: number }>, count: number }}
+ *   Fresh captured grid, newly captured cells in row-major order and their count.
+ */
+export function computeCapture(board, captured, color) {
+  if (!Number.isInteger(color) || color < 0) {
+    return { captured: cloneGrid(captured), cells: [], count: 0 };
+  }
+  if (!Array.isArray(board) || board.length === 0) {
+    return { captured: [], cells: [], count: 0 };
+  }
+  const rows = board.length;
+  const next = [];
+  const queue = [];
+  for (let r = 0; r < rows; r += 1) {
+    const boardRow = Array.isArray(board[r]) ? board[r] : [];
+    const capturedRow = Array.isArray(captured) && Array.isArray(captured[r]) ? captured[r] : [];
+    const nextRow = [];
+    for (let c = 0; c < boardRow.length; c += 1) {
+      const isCaptured = Boolean(capturedRow[c]);
+      nextRow.push(isCaptured);
+      if (isCaptured) {
+        queue.push(r, c);
+      }
+    }
+    next.push(nextRow);
+  }
+  const cells = [];
+  let head = 0;
+  while (head < queue.length) {
+    const r = queue[head];
+    const c = queue[head + 1];
+    head += 2;
+    for (const [dr, dc] of DIRECTIONS) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= rows) {
+        continue;
+      }
+      const boardRow = board[nr];
+      if (!Array.isArray(boardRow) || nc < 0 || nc >= boardRow.length) {
+        continue;
+      }
+      if (next[nr][nc] || boardRow[nc] !== color) {
+        continue;
+      }
+      next[nr][nc] = true;
+      cells.push({ row: nr, col: nc });
+      queue.push(nr, nc);
+    }
+  }
+  cells.sort((a, b) => a.row - b.row || a.col - b.col);
+  return { captured: next, cells, count: cells.length };
+}
