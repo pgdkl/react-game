@@ -212,3 +212,27 @@ export function computeCapture(board, captured, color) {
   cells.sort((a, b) => a.row - b.row || a.col - b.col);
   return { captured: next, cells, count: cells.length };
 }
+
+/**
+ * Counts truthy cells in a captured grid.
+ *
+ * @param {ReadonlyArray<ReadonlyArray<unknown>>} captured Captured grid.
+ * @returns {number} Number of truthy cells.
+ */
+export function countCaptured(captured) {
+  if (!Array.isArray(captured)) {
+    return 0;
+  }
+  let total = 0;
+  for (const row of captured) {
+    if (!Array.isArray(row)) {
+      continue;
+    }
+    for (const cell of row) {
+      if (cell) {
+        total += 1;
+      }
+    }
+  }
+  return total;
+}
