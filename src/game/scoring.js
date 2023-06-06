@@ -57,3 +57,23 @@ export function nextStreak(prevStreak, capturedCount) {
   }
   return 0;
 }
+
+/**
+ * Scores a single capture move.
+ *
+ * `round((count * 10 + max(0, count - 1) * 5) * multiplier)` where
+ * `multiplier = streakMultiplier(streakAfter)`. Non-finite or
+ * non-positive counts score 0.
+ *
+ * @param {number} count Number of aliens captured by the move.
+ * @param {number} [streakAfter=0] Swarm streak after the move.
+ * @returns {number} Points awarded for the capture (before fuel bonus).
+ */
+export function scoreCapture(count, streakAfter = 0) {
+  const safeCount = finiteOr(count, 0);
+  if (safeCount <= 0) {
+    return 0;
+  }
+  const base = safeCount * BASE_POINTS_PER_ALIEN + Math.max(0, safeCount - 1) * SWARM_BONUS_PER_EXTRA;
+  return Math.round(base * streakMultiplier(streakAfter));
+}
