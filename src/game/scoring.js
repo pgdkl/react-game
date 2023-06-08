@@ -77,3 +77,47 @@ export function scoreCapture(count, streakAfter = 0) {
   const base = safeCount * BASE_POINTS_PER_ALIEN + Math.max(0, safeCount - 1) * SWARM_BONUS_PER_EXTRA;
   return Math.round(base * streakMultiplier(streakAfter));
 }
+
+/**
+ * Points awarded for unused fuel when a mission is won.
+ *
+ * `max(0, floor(movesLeft)) * 25` with non-finite input treated as 0.
+ *
+ * @param {number} movesLeft Fuel remaining after the winning move.
+ * @returns {number} Fuel bonus points.
+ */
+export function fuelBonus(movesLeft) {
+  const left = Math.max(0, Math.floor(finiteOr(movesLeft, 0)));
+  return left * FUEL_BONUS_PER_MOVE;
+}
+
+/**
+ * Star rating earned for a won mission based on remaining fuel.
+ *
+ * - 3 stars: `movesLeft >= ceil(totalMoves * 0.35)`
+ * - 2 stars: `movesLeft >= max(1, ceil(totalMoves * 0.15))`
+ * - otherwise 1 star (also the fallback for invalid totalMoves).
+ *
+ * Unused moves are floored before comparison and the result is clamped
+ * to 1..3.
+ *
+ * @param {number} movesLeft Fuel remaining after the winning move.
+ * @param {number} totalMoves Total fuel the level started with.
+ * @returns {number} Star count between 1 and 3.
+ */
+export function starsForMoves(movesLeft, totalMoves) {
+  const total = finiteOr(totalMoves, 0);
+  if (total <= 0) {
+    return 1;
+  }
+  const left = Math.floor(finiteOr(movesLeft, 0));
+  const threeStarThreshold = Math.ceil(total * THREE_STAR_RATIO);
+  const twoStarThreshold = Math.max(1, Math.ceil(total * TWO_STAR_RATIO));
+  let stars = 1;
+  if (left >= threeStarThreshold) {
+    stars = 3;
+  } else if (left >= twoStarThreshold) {
+    stars = 2;
+  }
+  return Math.min(3, Math.max(1, stars));
+}
