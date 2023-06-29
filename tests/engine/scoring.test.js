@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nextStreak, scoreCapture, streakMultiplier } from '../../src/game/scoring.js';
+import {
+  fuelBonus,
+  nextStreak,
+  scoreCapture,
+  starsForMoves,
+  streakMultiplier,
+} from '../../src/game/scoring.js';
 
 describe('streakMultiplier', () => {
   it('maps streak lengths to multipliers capped at five', () => {
@@ -112,5 +118,108 @@ describe('scoreCapture', () => {
   it('rounds fractional results from fractional counts', () => {
     expect(scoreCapture(1.5, 0)).toBe(18);
     expect(scoreCapture(2.5, 0)).toBe(33);
+  });
+});
+
+describe('fuelBonus', () => {
+  it('awards 25 points per unused fuel unit', () => {
+    expect(fuelBonus(0)).toBe(0);
+    expect(fuelBonus(1)).toBe(25);
+    expect(fuelBonus(4)).toBe(100);
+    expect(fuelBonus(10)).toBe(250);
+    expect(fuelBonus(16)).toBe(400);
+  });
+
+  it('floors fractional fuel and clamps negative or invalid values to zero', () => {
+    expect(fuelBonus(3.9)).toBe(75);
+    expect(fuelBonus(0.5)).toBe(0);
+    expect(fuelBonus(-1)).toBe(0);
+    expect(fuelBonus(-0.5)).toBe(0);
+    for (const invalid of [NaN, Infinity, -Infinity, undefined, null, '4', {}]) {
+      expect(fuelBonus(invalid)).toBe(0);
+    }
+  });
+});
+
+describe('starsForMoves', () => {
+  it('uses ceil(35%) for three stars and ceil(15%) for two stars', () => {
+    // 20 fuel: three stars at 7 left, two stars at 3 left.
+    expect(starsForMoves(20, 20)).toBe(3);
+    expect(starsForMoves(7, 20)).toBe(3);
+    expect(starsForMoves(6, 20)).toBe(2);
+    expect(starsForMoves(3, 20)).toBe(2);
+    expect(starsForMoves(2, 20)).toBe(1);
+    expect(starsForMoves(0, 20)).toBe(1);
+  });
+
+  it('rounds fractional thresholds up', () => {
+    // 9 fuel: 35% = 3.15 -> 4; 15% = 1.35 -> 2.
+    expect(starsForMoves(4, 9)).toBe(3);
+    expect(starsForMoves(3, 9)).toBe(2);
+    expect(starsForMoves(2, 9)).toBe(2);
+    expect(starsForMoves(1, 9)).toBe(1);
+    // 10 fuel: 35% = 3.5 -> 4; 15% = 1.5 -> 2.
+    expect(starsForMoves(4, 10)).toBe(3);
+    expect(starsForMoves(3, 10)).toBe(2);
+    expect(starsForMoves(2, 10)).toBe(2);
+    expect(starsForMoves(1, 10)).toBe(1);
+    // 100 fuel: 35 -> 3 stars, 15 -> 2 stars.
+    expect(starsForMoves(35, 100)).toBe(3);
+    expect(starsForMoves(34, 100)).toBe(2);
+    expect(starsForMoves(15, 100)).toBe(2);
+    expect(starsForMoves(14, 100)).toBe(1);
+  });
+
+  it('enforces a minimum two-star threshold of one move', () => {
+    // 3 fuel: 35% = 1.05 -> 2; 15% = 0.45 -> ceil 1, max(1, 1) = 1.
+    expect(starsForMoves(2, 3)).toBe(3);
+    expect(starsForMoves(1, 3)).toBe(2);
+    expect(starsForMoves(0, 3)).toBe(1);
+    // 5 fuel: thresholds 2 and 1.
+    expect(starsForMoves(2, 5)).toBe(3);
+    expect(starsForMoves(1, 5)).toBe(2);
+    expect(starsForMoves(0, 5)).toBe(1);
+  });
+
+  it('never awards more than three stars or fewer than one', () => {
+    expect(starsForMoves(1, 1)).toBe(3);
+    expect(starsForMoves(0, 1)).toBe(1);
+    expect(starsForMoves(1, 2)).toBe(3);
+    expect(starsForMoves(1000, 12)).toBe(3);
+    expect(starsForMoves(-50, 12)).toBe(1);
+    for (const total of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 30]) {
+      for (let left = -2; left <= total + 2; left += 1) {
+        const stars = starsForMoves(left, total);
+        expect([1, 2, 3]).toContain(stars);
+      }
+    }
+  });
+
+  it('is monotonic in remaining fuel', () => {
+    for (const total of [3, 6, 9, 12, 20, 33]) {
+      let previous = 1;
+      for (let left = 0; left <= total; left += 1) {
+        const stars = starsForMoves(left, total);
+        expect(stars).toBeGreaterThanOrEqual(previous);
+        previous = stars;
+      }
+      expect(previous).toBe(3);
+    }
+  });
+
+  it('returns one star for invalid totals or non-finite remaining fuel', () => {
+    for (const total of [0, -1, -20, NaN, Infinity, -Infinity, undefined, null, '10']) {
+      expect(starsForMoves(100, total)).toBe(1);
+    }
+    for (const left of [NaN, Infinity, -Infinity, undefined, null, '5']) {
+      expect(starsForMoves(left, 12)).toBe(1);
+    }
+  });
+
+  it('floors fractional remaining fuel before comparing', () => {
+    expect(starsForMoves(3.9, 10)).toBe(2);
+    expect(starsForMoves(4.1, 10)).toBe(3);
+    expect(starsForMoves(1.9, 10)).toBe(1);
+    expect(starsForMoves(2.9, 10)).toBe(2);
   });
 });
