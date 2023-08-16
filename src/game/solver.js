@@ -264,3 +264,117 @@ export function greedySolution(board, captured, beamColor) {
   }
   return { solution, moves: solution.length };
 }
+
+/**
+ * Admissible lower bound on the remaining moves: the number of distinct
+ * colours that still have at least one uncaptured cell. Every such
+ * colour must be charged at least once more.
+ *
+ * @param {ReturnType<typeof buildModel>} model Component model.
+ * @param {bigint} mask Captured cell bitmask.
+ * @returns {number} Lower bound on remaining moves.
+ */
+function countRemainingColors(model, mask) {
+  const { colorMasks } = model;
+  let count = 0;
+  for (let i = 0; i < colorMasks.length; i += 1) {
+    const colorMask = colorMasks[i];
+    if ((colorMask & mask) !== colorMask) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Depth-first branch-and-bound step for one IDA* iteration.
+ *
+ * @param {ReturnType<typeof buildModel>} model Component model.
+ * @param {bigint} mask Captured cell bitmask.
+ * @param {number} beamIndex Index of the current beam colour, or -1.
+ * @param {number} remaining Search depth still available.
+ * @param {Map<bigint, number>} table Transposition table for this iteration.
+ * @param {{ nodes: number, aborted: boolean, budget: number }} info Shared search counters.
+ * @param {number[]} path Current colour path (mutated in place).
+ * @returns {boolean} True when a complete capture was found within `remaining` moves.
+ */
+function searchOptimal(model, mask, beamIndex, remaining, table, info, path) {
+  if (mask === model.allMask) {
+    return true;
+  }
+  if (remaining <= 0) {
+    return false;
+  }
+  if (countRemainingColors(model, mask) > remaining) {
+    return false;
+  }
+  const key = (mask << model.keyShift) | BigInt(beamIndex + 1);
+  const previous = table.get(key);
+  if (previous !== undefined && previous >= remaining) {
+    return false;
+  }
+  table.set(key, remaining);
+  if (info.nodes >= info.budget) {
+    info.aborted = true;
+    return false;
+  }
+  info.nodes += 1;
+  const moves = generateMoves(model, mask, beamIndex);
+  for (let i = 0; i < moves.length; i += 1) {
+    const move = moves[i];
+    path.push(move.color);
+    if (searchOptimal(model, mask | move.gainMask, move.colorIndex, remaining - 1, table, info, path)) {
+      return true;
+    }
+    path.pop();
+    if (info.aborted) {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Solves a position optimally with iterative-deepening A*.
+ *
+ * Lower depths are exhausted before the depth of a returned solution, so
+ * any non-null result is proven optimal. Returns null when no solution
+ * exists within `maxDepth`, or when the node budget runs out before the
+ * search can prove optimality.
+ *
+ * @param {ReadonlyArray<ReadonlyArray<number>>} board Parsed numeric board.
+ * @param {ReadonlyArray<ReadonlyArray<boolean>>} captured Current captured grid.
+ * @param {number} beamColor Current beam colour.
+ * @param {{ maxDepth?: number, maxNodes?: number }} [options] Search limits.
+ * @returns {{ solution: number[], moves: number, optimal: true, nodes: number } | null} Result or null.
+ */
+export function solveOptimal(board, captured, beamColor, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const model = buildModel(board);
+  const initialMask = readCapturedMask(model, captured);
+  if (initialMask === model.allMask) {
+    return { solution: [], moves: 0, optimal: true, nodes: 0 };
+  }
+  const totalCells = model.rows * model.cols;
+  const maxDepth = typeof opts.maxDepth === 'number' && Number.isFinite(opts.maxDepth)
+    ? Math.max(0, Math.floor(opts.maxDepth))
+    : totalCells;
+  const maxNodes = typeof opts.maxNodes === 'number' && Number.isFinite(opts.maxNodes)
+    ? Math.max(0, Math.floor(opts.maxNodes))
+    : 200000;
+  const startBeam = resolveBeamIndex(model, beamColor);
+  const lowerBound = countRemainingColors(model, initialMask);
+  const info = { nodes: 0, aborted: false, budget: maxNodes };
+  for (let limit = lowerBound; limit <= maxDepth; limit += 1) {
+    info.aborted = false;
+    const table = new Map();
+    const path = [];
+    if (searchOptimal(model, initialMask, startBeam, limit, table, info, path)) {
+      return { solution: path.slice(), moves: path.length, optimal: true, nodes: info.nodes };
+    }
+    if (info.aborted) {
+      return null;
+    }
+  }
+  return null;
+}
