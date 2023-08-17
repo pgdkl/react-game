@@ -378,3 +378,61 @@ export function solveOptimal(board, captured, beamColor, options = {}) {
   }
   return null;
 }
+
+/**
+ * Computes a hint for the current position.
+ *
+ * When a finite positive `movesLeft` is supplied, the solver first tries
+ * to prove an optimal winning line within that fuel budget. If it cannot
+ * (no win exists, or the node budget was exhausted), a greedy line is
+ * returned with `optimal: false` and a `feasible` flag describing whether
+ * that line still fits within the remaining fuel.
+ *
+ * @param {ReadonlyArray<ReadonlyArray<number>>} board Parsed numeric board.
+ * @param {ReadonlyArray<ReadonlyArray<boolean>>} captured Current captured grid.
+ * @param {number} beamColor Current beam colour.
+ * @param {{ movesLeft?: number, maxNodes?: number }} [options] Fuel budget and node limit.
+ * @returns {{
+ *   color: number | null,
+ *   solution: number[],
+ *   moves: number,
+ *   feasible: boolean,
+ *   optimal: boolean
+ * } | null} Hint object, or null when every cell is already captured.
+ */
+export function findHintForPosition(board, captured, beamColor, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { movesLeft } = opts;
+  const maxNodes = typeof opts.maxNodes === 'number' && Number.isFinite(opts.maxNodes)
+    ? Math.max(0, Math.floor(opts.maxNodes))
+    : 150000;
+  const model = buildModel(board);
+  const initialMask = readCapturedMask(model, captured);
+  if (initialMask === model.allMask) {
+    return null;
+  }
+  const totalCells = model.rows * model.cols;
+  const finiteMovesLeft = typeof movesLeft === 'number' && Number.isFinite(movesLeft);
+  if (finiteMovesLeft && movesLeft > 0) {
+    const maxDepth = Math.min(Math.floor(movesLeft), totalCells);
+    const result = solveOptimal(board, captured, beamColor, { maxDepth, maxNodes });
+    if (result && result.solution.length > 0) {
+      return {
+        color: result.solution[0],
+        solution: result.solution,
+        moves: result.solution.length,
+        feasible: true,
+        optimal: true,
+      };
+    }
+  }
+  const greedy = greedySolution(board, captured, beamColor);
+  const feasible = !finiteMovesLeft || greedy.moves <= movesLeft;
+  return {
+    color: greedy.solution[0] ?? null,
+    solution: greedy.solution,
+    moves: greedy.moves,
+    feasible,
+    optimal: false,
+  };
+}
