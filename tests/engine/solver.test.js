@@ -5,7 +5,12 @@ import {
   initialCaptured,
   parseBoard,
 } from '../../src/game/board.js';
-import { solveOptimal } from '../../src/game/solver.js';
+import { deriveSeed, randomInt } from '../../src/game/random.js';
+import {
+  findHintForPosition,
+  greedySolution,
+  solveOptimal,
+} from '../../src/game/solver.js';
 
 const deepFreeze = (value) => {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -213,5 +218,231 @@ describe('solveOptimal limits and determinism', () => {
     expect(result.moves).toBe(6);
     expect(JSON.stringify(board)).toBe(boardSnapshot);
     expect(JSON.stringify(captured)).toBe(capturedSnapshot);
+  });
+});
+
+const randomBoard = (rows, cols, species, seed) => {
+  let state = seed;
+  const lines = [];
+  for (let r = 0; r < rows; r += 1) {
+    let line = '';
+    for (let c = 0; c < cols; c += 1) {
+      const draw = randomInt(state, species);
+      state = draw.state;
+      line += String(draw.value);
+    }
+    lines.push(line);
+  }
+  return parseBoard(lines, species);
+};
+
+describe('greedySolution', () => {
+  it('returns an empty solution for completed boards', () => {
+    const done = parseBoard(['000', '000'], 3);
+    expect(greedySolution(done, initialCaptured(done), 0)).toEqual({
+      solution: [],
+      moves: 0,
+    });
+    const board = parseBoard(['012', '210'], 3);
+    const allCaptured = board.map((row) => row.map(() => true));
+    expect(greedySolution(board, allCaptured, 0)).toEqual({ solution: [], moves: 0 });
+  });
+
+  it('picks the colour with the largest immediate capture', () => {
+    const mixed = parseBoard(['01112', '02000'], 3);
+    const mixedCaptured = initialCaptured(mixed);
+    const first = computeCapture(mixed, mixedCaptured, 1);
+    const second = computeCapture(mixed, mixedCaptured, 2);
+    expect(first.count).toBe(3);
+    expect(second.count).toBe(1);
+    const greedy = greedySolution(mixed, mixedCaptured, 0);
+    expect(greedy.solution[0]).toBe(1);
+    expect(greedy).toEqual({ solution: [1, 0, 2], moves: 3 });
+  });
+
+  it('breaks capture-count ties with the lowest colour index', () => {
+    const board = parseBoard(['011', '022'], 3);
+    expect(greedySolution(board, initialCaptured(board), 0)).toEqual({
+      solution: [1, 2],
+      moves: 2,
+    });
+  });
+
+  it('matches known routes on crafted boards', () => {
+    const board = parseBoard(['012', '120', '201'], 3);
+    expect(greedySolution(board, initialCaptured(board), 0)).toEqual({
+      solution: [1, 2, 0, 1],
+      moves: 4,
+    });
+  });
+
+  it('is suboptimal on a board where a longer first grab loses', () => {
+    const board = parseBoard(['2101', '2211', '0022', '0220'], 3);
+    const captured = initialCaptured(board);
+    const greedy = greedySolution(board, captured, board[0][0]);
+    expect(greedy).toEqual({ solution: [1, 0, 2, 0], moves: 4 });
+    const end = replaySolution(board, captured, board[0][0], greedy.solution);
+    expect(countCaptured(end.captured)).toBe(16);
+  });
+
+  it('continues productively from a mid-game position', () => {
+    const board = parseBoard(['012', '120', '201'], 3);
+    const mid = computeCapture(board, initialCaptured(board), 1);
+    const greedy = greedySolution(board, mid.captured, 1);
+    expect(greedy).toEqual({ solution: [2, 0, 1], moves: 3 });
+  });
+
+  it('always completes on varied deterministic boards', () => {
+    const specs = [
+      [3, 3, 2],
+      [4, 5, 3],
+      [5, 4, 4],
+      [6, 6, 3],
+      [7, 5, 5],
+      [8, 8, 6],
+      [5, 7, 2],
+      [9, 4, 6],
+    ];
+    for (let t = 0; t < specs.length; t += 1) {
+      const [rows, cols, species] = specs[t];
+      const board = randomBoard(rows, cols, species, deriveSeed('greedy-test', t));
+      const captured = initialCaptured(board);
+      const greedy = greedySolution(board, captured, board[0][0]);
+      expect(greedy.moves).toBe(greedy.solution.length);
+      expect(greedy.moves).toBeGreaterThan(0);
+      const end = replaySolution(board, captured, board[0][0], greedy.solution);
+      expect(countCaptured(end.captured)).toBe(rows * cols);
+    }
+  });
+
+  it('ignores a beam colour that is absent from the board', () => {
+    const board = parseBoard(['011', '022'], 3);
+    expect(greedySolution(board, initialCaptured(board), 2)).toEqual({
+      solution: [1, 2],
+      moves: 2,
+    });
+  });
+
+  it('does not mutate frozen inputs', () => {
+    const board = deepFreeze(parseBoard(['012', '120', '201'], 3));
+    const captured = deepFreeze(initialCaptured(board));
+    const result = greedySolution(board, captured, 0);
+    expect(result.moves).toBe(4);
+  });
+});
+
+describe('findHintForPosition', () => {
+  const board = parseBoard(['012', '120', '201'], 3);
+  const captured = initialCaptured(board);
+
+  it('returns null when the board is already fully captured', () => {
+    expect(findHintForPosition(board, captured, 0, { movesLeft: 10 })).not.toBeNull();
+    const allCaptured = board.map((row) => row.map(() => true));
+    expect(findHintForPosition(board, allCaptured, 0, { movesLeft: 10 }))
+      .toBeNull();
+  });
+
+  it('returns a proven optimal line when fuel is sufficient', () => {
+    expect(findHintForPosition(board, captured, 0, { movesLeft: 10 })).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: true,
+      optimal: true,
+    });
+    expect(findHintForPosition(board, captured, 0, { movesLeft: 4 }).optimal).toBe(true);
+  });
+
+  it('falls back to a greedy line when fuel is too low', () => {
+    const hint = findHintForPosition(board, captured, 0, { movesLeft: 2 });
+    expect(hint).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: false,
+      optimal: false,
+    });
+    expect(findHintForPosition(board, captured, 0, { movesLeft: 1 }).feasible).toBe(false);
+  });
+
+  it('treats non-positive fuel as an infeasible greedy fallback', () => {
+    for (const movesLeft of [0, -1, -10]) {
+      const hint = findHintForPosition(board, captured, 0, { movesLeft });
+      expect(hint.optimal).toBe(false);
+      expect(hint.feasible).toBe(false);
+      expect(hint.color).toBe(1);
+    }
+  });
+
+  it('skips the optimal search when fuel is unbounded or non-finite', () => {
+    for (const movesLeft of [undefined, Infinity, NaN, null]) {
+      const hint = findHintForPosition(board, captured, 0, { movesLeft });
+      expect(hint).toEqual({
+        color: 1,
+        solution: [1, 2, 0, 1],
+        moves: 4,
+        feasible: true,
+        optimal: false,
+      });
+    }
+    const noOptions = findHintForPosition(board, captured, 0);
+    expect(noOptions.feasible).toBe(true);
+    expect(noOptions.optimal).toBe(false);
+  });
+
+  it('falls back to greedy when the node budget blocks the optimal search', () => {
+    const hint = findHintForPosition(board, captured, 0, { movesLeft: 10, maxNodes: 0 });
+    expect(hint).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: true,
+      optimal: false,
+    });
+  });
+
+  it('floors fractional fuel for the optimal depth limit', () => {
+    expect(findHintForPosition(board, captured, 0, { movesLeft: 4.5 }).optimal).toBe(true);
+    const fractional = findHintForPosition(board, captured, 0, { movesLeft: 3.5 });
+    expect(fractional.optimal).toBe(false);
+    expect(fractional.feasible).toBe(false);
+  });
+
+  it('finds a winning optimal line even when greedy would run out of fuel', () => {
+    const tricky = parseBoard(['2101', '2211', '0022', '0220'], 3);
+    const trickyCaptured = initialCaptured(tricky);
+    const hint = findHintForPosition(tricky, trickyCaptured, tricky[0][0], { movesLeft: 3 });
+    expect(hint.optimal).toBe(true);
+    expect(hint.feasible).toBe(true);
+    expect(hint.moves).toBe(3);
+    expect(hint.solution).toEqual([1, 2, 0]);
+    const end = replaySolution(tricky, trickyCaptured, tricky[0][0], hint.solution);
+    expect(countCaptured(end.captured)).toBe(16);
+  });
+
+  it('always returns a playable first colour for unfinished positions', () => {
+    for (let t = 0; t < 6; t += 1) {
+      const random = randomBoard(4 + (t % 3), 4 + ((t * 2) % 3), 3 + (t % 3), deriveSeed('hint-test', t));
+      const randomCaptured = initialCaptured(random);
+      const hint = findHintForPosition(random, randomCaptured, random[0][0], {
+        movesLeft: 3,
+        maxNodes: 2000,
+      });
+      expect(hint).not.toBeNull();
+      expect(Number.isInteger(hint.color)).toBe(true);
+      expect(hint.solution[0]).toBe(hint.color);
+      expect(hint.solution.length).toBe(hint.moves);
+      const move = computeCapture(random, randomCaptured, hint.color);
+      expect(move.count).toBeGreaterThan(0);
+    }
+  });
+
+  it('is deterministic and does not mutate frozen inputs', () => {
+    const frozenBoard = deepFreeze(parseBoard(['012', '120', '201'], 3));
+    const frozenCaptured = deepFreeze(initialCaptured(frozenBoard));
+    const first = findHintForPosition(frozenBoard, frozenCaptured, 0, { movesLeft: 5 });
+    const second = findHintForPosition(frozenBoard, frozenCaptured, 0, { movesLeft: 5 });
+    expect(second).toEqual(first);
+    expect(JSON.stringify(frozenCaptured)).toBe(JSON.stringify(captured));
   });
 });
