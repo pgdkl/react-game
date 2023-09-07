@@ -109,3 +109,99 @@ export function createSafeStorage(storage) {
     },
   };
 }
+
+/**
+ * Sanitises a non-negative integer counter.
+ *
+ * @param {unknown} value Raw counter.
+ * @returns {number} Non-negative safe integer, or 0 when invalid.
+ */
+function sanitizeCount(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  const floored = Math.floor(value);
+  return floored > 0 ? floored : 0;
+}
+
+/**
+ * Sanitises a level number into an integer in 1..9999.
+ *
+ * @param {unknown} value Raw level number.
+ * @returns {number} Sanitised level.
+ */
+function sanitizeLevel(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 1;
+  }
+  const floored = Math.floor(value);
+  if (floored < 1) {
+    return 1;
+  }
+  return Math.min(9999, floored);
+}
+
+/**
+ * Extracts the valid subset of a stars-by-level map.
+ *
+ * Only own enumerable keys that are canonical positive integers in
+ * 1..9999 with integer star values in 1..3 are kept.
+ *
+ * @param {unknown} value Raw map.
+ * @returns {Record<string, number>} Fresh sanitised map.
+ */
+function sanitizeStarsByLevel(value) {
+  const starsByLevel = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return starsByLevel;
+  }
+  for (const key of Object.keys(value)) {
+    if (!/^[1-9][0-9]*$/.test(key)) {
+      continue;
+    }
+    const levelNumber = Number(key);
+    if (!Number.isSafeInteger(levelNumber) || levelNumber < 1 || levelNumber > 9999) {
+      continue;
+    }
+    const stars = value[key];
+    if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 3) {
+      continue;
+    }
+    starsByLevel[key] = stars;
+  }
+  return starsByLevel;
+}
+
+/**
+ * Produces a fresh, sanitised progress record from arbitrary input.
+ *
+ * - Counters (`bestScore`, `gamesWon`, `totalAliensRescued`) become
+ *   non-negative floored integers; invalid values become 0.
+ * - Levels (`highestLevel`, `lastPlayedLevel`) become floored integers
+ *   in 1..9999; invalid values become 1.
+ * - `starsByLevel` keeps only canonical positive integer keys in
+ *   1..9999 mapped to integer values in 1..3.
+ * - Extra keys are ignored and the result never shares objects with the
+ *   input.
+ *
+ * @param {unknown} value Raw progress candidate.
+ * @returns {{
+ *   bestScore: number,
+ *   highestLevel: number,
+ *   lastPlayedLevel: number,
+ *   gamesWon: number,
+ *   totalAliensRescued: number,
+ *   starsByLevel: Record<string, number>
+ * }} Fresh sanitised progress.
+ */
+export function normalizeProgress(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  return {
+    bestScore: sanitizeCount(source.bestScore),
+    highestLevel: sanitizeLevel(source.highestLevel),
+    lastPlayedLevel: sanitizeLevel(source.lastPlayedLevel),
+    gamesWon: sanitizeCount(source.gamesWon),
+    totalAliensRescued: sanitizeCount(source.totalAliensRescued),
+    starsByLevel: sanitizeStarsByLevel(source.starsByLevel),
+  };
+}
