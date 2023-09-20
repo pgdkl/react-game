@@ -205,3 +205,120 @@ export function normalizeProgress(value) {
     starsByLevel: sanitizeStarsByLevel(source.starsByLevel),
   };
 }
+
+/**
+ * Checks whether a value already looks like a safe-storage facade.
+ *
+ * @param {unknown} storage Candidate storage.
+ * @returns {boolean} True when `get`, `set` and `remove` are functions.
+ */
+function isSafeStorage(storage) {
+  return Boolean(storage)
+    && typeof storage.get === 'function'
+    && typeof storage.set === 'function'
+    && typeof storage.remove === 'function';
+}
+
+/**
+ * Reads a raw string value from either a safe-storage facade or a raw
+ * localStorage-like object.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {string} key Storage key.
+ * @returns {string | null} Raw value or null.
+ */
+function readRaw(storage, key) {
+  if (isSafeStorage(storage)) {
+    try {
+      const value = storage.get(key);
+      return typeof value === 'string' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  return createSafeStorage(storage).get(key);
+}
+
+/**
+ * Writes a raw string value to either a safe-storage facade or a raw
+ * localStorage-like object.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {string} key Storage key.
+ * @param {string} value Serialised value.
+ * @returns {boolean} True when the write reported success.
+ */
+function writeRaw(storage, key, value) {
+  if (isSafeStorage(storage)) {
+    try {
+      return Boolean(storage.set(key, value));
+    } catch {
+      return false;
+    }
+  }
+  return createSafeStorage(storage).set(key, value);
+}
+
+/**
+ * Removes a key from either a safe-storage facade or a raw
+ * localStorage-like object.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {string} key Storage key.
+ * @returns {boolean} True when removal reported success.
+ */
+function removeRaw(storage, key) {
+  if (isSafeStorage(storage)) {
+    try {
+      return Boolean(storage.remove(key));
+    } catch {
+      return false;
+    }
+  }
+  return createSafeStorage(storage).remove(key);
+}
+
+/**
+ * Loads and sanitises progress from storage.
+ *
+ * Missing, corrupt or unreadable data resolves to a fresh copy of the
+ * defaults. Raw localStorage-like objects and safe-storage facades are
+ * both accepted, and the function never throws.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @returns {ReturnType<typeof normalizeProgress>} Fresh progress record.
+ */
+export function loadProgress(storage) {
+  try {
+    const raw = readRaw(storage, STORAGE_KEY);
+    if (typeof raw !== 'string' || raw.length === 0) {
+      return createDefaultProgress();
+    }
+    return normalizeProgress(JSON.parse(raw));
+  } catch {
+    return createDefaultProgress();
+  }
+}
+
+/**
+ * Sanitises, serialises and persists progress, returning the normalised
+ * record that was written. Storage failures are swallowed.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {unknown} progress Progress candidate to save.
+ * @returns {ReturnType<typeof normalizeProgress>} Fresh normalised progress.
+ */
+export function saveProgress(storage, progress) {
+  let normalized;
+  try {
+    normalized = normalizeProgress(progress);
+  } catch {
+    normalized = createDefaultProgress();
+  }
+  try {
+    writeRaw(storage, STORAGE_KEY, JSON.stringify(normalized));
+  } catch {
+    // Storage is best-effort; callers still receive the normalised record.
+  }
+  return normalized;
+}
