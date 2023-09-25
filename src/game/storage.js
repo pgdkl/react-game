@@ -322,3 +322,34 @@ export function saveProgress(storage, progress) {
   }
   return normalized;
 }
+
+/**
+ * Updates the stored best score when the given score is higher.
+ *
+ * Non-finite or lower scores leave storage untouched. Returns the
+ * resulting progress record.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {number} score Candidate best score.
+ * @returns {ReturnType<typeof normalizeProgress>} Resulting progress.
+ */
+export function recordBestScore(storage, score) {
+  let progress;
+  try {
+    progress = loadProgress(storage);
+  } catch {
+    progress = createDefaultProgress();
+  }
+  try {
+    if (typeof score === 'number' && Number.isFinite(score)) {
+      const candidate = Math.max(0, Math.floor(score));
+      if (candidate > progress.bestScore) {
+        progress.bestScore = candidate;
+        return saveProgress(storage, progress);
+      }
+    }
+  } catch {
+    // Fall through and return the best progress we have.
+  }
+  return progress;
+}
