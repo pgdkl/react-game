@@ -353,3 +353,64 @@ export function recordBestScore(storage, score) {
   }
   return progress;
 }
+
+/**
+ * Records the outcome of a mission and persists the resulting progress.
+ *
+ * - `bestScore` keeps the maximum of the stored and new scores.
+ * - On a win: `gamesWon` increments, `highestLevel` advances to at least
+ *   `level + 1`, `lastPlayedLevel` becomes `level + 1`, and the level's
+ *   star rating only improves (never downgrades).
+ * - On a loss: `lastPlayedLevel` becomes `level`; `highestLevel`,
+ *   `gamesWon` and stars stay unchanged.
+ * - `totalAliensRescued` grows by the non-negative integer rescued count.
+ *
+ * Levels and the `level + 1` progression are capped at 9999. The
+ * function never throws.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @param {{ level?: number, score?: number, won?: boolean, stars?: number, aliensRescued?: number }} [result]
+ *   Mission result.
+ * @returns {ReturnType<typeof normalizeProgress>} Saved progress record.
+ */
+export function recordResult(storage, result = {}) {
+  const outcome = result && typeof result === 'object' ? result : {};
+  try {
+    const progress = loadProgress(storage);
+    const level = sanitizeLevel(outcome.level);
+    const score = typeof outcome.score === 'number' && Number.isFinite(outcome.score)
+      ? Math.max(0, Math.floor(outcome.score))
+      : 0;
+    if (score > progress.bestScore) {
+      progress.bestScore = score;
+    }
+    if (outcome.won) {
+      progress.gamesWon += 1;
+      const nextLevel = Math.min(9999, level + 1);
+      progress.highestLevel = Math.min(9999, Math.max(progress.highestLevel, nextLevel));
+      progress.lastPlayedLevel = nextLevel;
+      const rawStars = typeof outcome.stars === 'number' && Number.isFinite(outcome.stars)
+        ? Math.floor(outcome.stars)
+        : 0;
+      const stars = Math.min(3, Math.max(0, rawStars));
+      if (stars > 0) {
+        const key = String(level);
+        const previousStars = progress.starsByLevel[key] || 0;
+        if (stars > previousStars) {
+          progress.starsByLevel[key] = stars;
+        }
+      }
+    } else {
+      progress.lastPlayedLevel = Math.min(9999, level);
+    }
+    const rescued = typeof outcome.aliensRescued === 'number'
+      && Number.isFinite(outcome.aliensRescued)
+      && outcome.aliensRescued > 0
+      ? Math.floor(outcome.aliensRescued)
+      : 0;
+    progress.totalAliensRescued = sanitizeCount(progress.totalAliensRescued + rescued);
+    return saveProgress(storage, progress);
+  } catch {
+    return createDefaultProgress();
+  }
+}
