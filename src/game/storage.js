@@ -414,3 +414,18 @@ export function recordResult(storage, result = {}) {
     return createDefaultProgress();
   }
 }
+
+/**
+ * Removes persisted progress and returns a fresh copy of the defaults.
+ *
+ * @param {unknown} storage Storage candidate.
+ * @returns {ReturnType<typeof normalizeProgress>} Fresh default progress.
+ */
+export function resetProgress(storage) {
+  try {
+    removeRaw(storage, STORAGE_KEY);
+  } catch {
+    // Reset still succeeds logically even when storage refuses removal.
+  }
+  return createDefaultProgress();
+}
