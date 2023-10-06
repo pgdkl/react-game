@@ -6,6 +6,9 @@ import {
   createSafeStorage,
   loadProgress,
   normalizeProgress,
+  recordBestScore,
+  recordResult,
+  resetProgress,
   saveProgress,
 } from '../../src/game/storage.js';
 
@@ -315,5 +318,278 @@ describe('loadProgress and saveProgress', () => {
     input.starsByLevel[1] = 3;
     expect(saved.starsByLevel[1]).toBe(2);
     expect(loadProgress(storage).starsByLevel).toEqual({ 1: 2 });
+  });
+});
+
+describe('recordBestScore', () => {
+  it('stores a new best score and returns the saved progress', () => {
+    const storage = createMemoryStorage();
+    const progress = recordBestScore(storage, 120);
+    expect(progress).toEqual({ ...DEFAULT_SHAPE, bestScore: 120 });
+    expect(loadProgress(storage).bestScore).toBe(120);
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the existing best when the candidate is lower or equal', () => {
+    const storage = createMemoryStorage();
+    recordBestScore(storage, 120);
+    storage.setItem.mockClear();
+    expect(recordBestScore(storage, 80).bestScore).toBe(120);
+    expect(recordBestScore(storage, 120).bestScore).toBe(120);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(loadProgress(storage).bestScore).toBe(120);
+  });
+
+  it('ignores negative, non-finite and non-numeric scores', () => {
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({ ...DEFAULT_SHAPE, bestScore: 50 }),
+    });
+    for (const score of [-10, NaN, Infinity, -Infinity, undefined, null, '200', {}]) {
+      expect(recordBestScore(storage, score).bestScore).toBe(50);
+    }
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('floors fractional scores and preserves other progress fields', () => {
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        bestScore: 10,
+        highestLevel: 4,
+        lastPlayedLevel: 2,
+        gamesWon: 3,
+        totalAliensRescued: 88,
+        starsByLevel: { 1: 3, 3: 2 },
+      }),
+    });
+    const progress = recordBestScore(storage, 130.9);
+    expect(progress).toEqual({
+      bestScore: 130,
+      highestLevel: 4,
+      lastPlayedLevel: 2,
+      gamesWon: 3,
+      totalAliensRescued: 88,
+      starsByLevel: { 1: 3, 3: 2 },
+    });
+    expect(loadProgress(storage).bestScore).toBe(130);
+  });
+
+  it('never throws with unreadable or unwritable storage', () => {
+    const throwing = {
+      getItem() {
+        throw new Error('blocked');
+      },
+      setItem() {
+        throw new Error('blocked');
+      },
+      removeItem() {
+        throw new Error('blocked');
+      },
+    };
+    expect(recordBestScore(throwing, 90)).toEqual({ ...DEFAULT_SHAPE, bestScore: 90 });
+    expect(recordBestScore(undefined, 90)).toEqual({ ...DEFAULT_SHAPE, bestScore: 90 });
+    expect(recordBestScore(null, 5).bestScore).toBe(5);
+  });
+});
+
+describe('recordResult', () => {
+  it('records a win with stars, progression and rescued aliens', () => {
+    const storage = createMemoryStorage();
+    const progress = recordResult(storage, {
+      level: 2,
+      score: 500,
+      won: true,
+      stars: 3,
+      aliensRescued: 36,
+    });
+    expect(progress).toEqual({
+      bestScore: 500,
+      highestLevel: 3,
+      lastPlayedLevel: 3,
+      gamesWon: 1,
+      totalAliensRescued: 36,
+      starsByLevel: { 2: 3 },
+    });
+    expect(loadProgress(storage)).toEqual(progress);
+  });
+
+  it('records a loss without advancing level, games won or stars', () => {
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        bestScore: 500,
+        highestLevel: 5,
+        lastPlayedLevel: 2,
+        gamesWon: 2,
+        totalAliensRescued: 100,
+        starsByLevel: { 2: 2 },
+      }),
+    });
+    const progress = recordResult(storage, {
+      level: 4,
+      score: 200,
+      won: false,
+      stars: 3,
+      aliensRescued: 12,
+    });
+    expect(progress).toEqual({
+      bestScore: 500,
+      highestLevel: 5,
+      lastPlayedLevel: 4,
+      gamesWon: 2,
+      totalAliensRescued: 112,
+      starsByLevel: { 2: 2 },
+    });
+    expect(loadProgress(storage)).toEqual(progress);
+  });
+
+  it('updates best score on a loss only when it improves', () => {
+    const storage = createMemoryStorage();
+    recordResult(storage, { level: 1, score: 40, won: false, aliensRescued: 5 });
+    expect(loadProgress(storage).bestScore).toBe(40);
+    recordResult(storage, { level: 1, score: 25, won: false, aliensRescued: 5 });
+    expect(loadProgress(storage).bestScore).toBe(40);
+  });
+
+  it('advances progression from the highest unlocked level and counts wins', () => {
+    const storage = createMemoryStorage();
+    recordResult(storage, { level: 3, score: 300, won: true, stars: 2, aliensRescued: 50 });
+    const afterReplay = recordResult(storage, {
+      level: 1,
+      score: 150,
+      won: true,
+      stars: 3,
+      aliensRescued: 25,
+    });
+    expect(afterReplay).toEqual({
+      bestScore: 300,
+      highestLevel: 4,
+      lastPlayedLevel: 2,
+      gamesWon: 2,
+      totalAliensRescued: 75,
+      starsByLevel: { 1: 3, 3: 2 },
+    });
+    const next = recordResult(storage, { level: 4, score: 1000, won: true, stars: 1, aliensRescued: 100 });
+    expect(next.highestLevel).toBe(5);
+    expect(next.lastPlayedLevel).toBe(5);
+    expect(next.gamesWon).toBe(3);
+    expect(next.bestScore).toBe(1000);
+    expect(next.starsByLevel).toEqual({ 1: 3, 3: 2, 4: 1 });
+  });
+
+  it('never downgrades stars and clamps star values to 0..3', () => {
+    const storage = createMemoryStorage();
+    recordResult(storage, { level: 2, score: 100, won: true, stars: 3, aliensRescued: 10 });
+    expect(recordResult(storage, { level: 2, score: 100, won: true, stars: 1, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3 });
+    expect(recordResult(storage, { level: 2, score: 100, won: true, stars: 0, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3 });
+    expect(recordResult(storage, { level: 3, score: 100, won: true, stars: 9, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3, 3: 3 });
+    expect(recordResult(storage, { level: 4, score: 100, won: true, stars: -2, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3, 3: 3 });
+    expect(recordResult(storage, { level: 5, score: 100, won: true, stars: 2.9, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3, 3: 3, 5: 2 });
+    expect(recordResult(storage, { level: 6, score: 100, won: true, stars: NaN, aliensRescued: 10 }).starsByLevel)
+      .toEqual({ 2: 3, 3: 3, 5: 2 });
+  });
+
+  it('sanitises level, score and rescued count', () => {
+    const storage = createMemoryStorage();
+    const progress = recordResult(storage, {
+      level: 0,
+      score: -50,
+      won: true,
+      stars: 2,
+      aliensRescued: -10,
+    });
+    expect(progress).toEqual({
+      bestScore: 0,
+      highestLevel: 2,
+      lastPlayedLevel: 2,
+      gamesWon: 1,
+      totalAliensRescued: 0,
+      starsByLevel: { 1: 2 },
+    });
+    const fractional = recordResult(storage, {
+      level: 2.9,
+      score: 77.7,
+      won: false,
+      stars: 3,
+      aliensRescued: 6.9,
+    });
+    expect(fractional).toEqual({
+      bestScore: 77,
+      highestLevel: 2,
+      lastPlayedLevel: 2,
+      gamesWon: 1,
+      totalAliensRescued: 6,
+      starsByLevel: { 1: 2 },
+    });
+  });
+
+  it('caps progression at level 9999', () => {
+    const storage = createMemoryStorage();
+    const progress = recordResult(storage, {
+      level: 9999,
+      score: 100,
+      won: true,
+      stars: 3,
+      aliensRescued: 1,
+    });
+    expect(progress.highestLevel).toBe(9999);
+    expect(progress.lastPlayedLevel).toBe(9999);
+    expect(progress.starsByLevel).toEqual({ 9999: 3 });
+    const lossAtCap = recordResult(storage, { level: 50000, score: 100, won: false, aliensRescued: 0 });
+    expect(lossAtCap.lastPlayedLevel).toBe(9999);
+  });
+
+  it('handles missing, null and malformed results without throwing', () => {
+    const storage = createMemoryStorage();
+    expect(recordResult(storage)).toEqual({ ...DEFAULT_SHAPE, lastPlayedLevel: 1 });
+    expect(recordResult(storage, null)).toEqual({ ...DEFAULT_SHAPE, lastPlayedLevel: 1 });
+    expect(recordResult(storage, { won: true }).gamesWon).toBe(1);
+    expect(recordResult(storage, { won: true, level: NaN, aliensRescued: '9' }).highestLevel).toBe(2);
+    expect(recordResult(undefined, { level: 2, score: 30, won: false }).lastPlayedLevel).toBe(2);
+    const throwing = {
+      getItem() {
+        throw new Error('blocked');
+      },
+      setItem() {
+        throw new Error('blocked');
+      },
+      removeItem() {
+        throw new Error('blocked');
+      },
+    };
+    expect(recordResult(throwing, { level: 3, score: 5, won: false }).lastPlayedLevel).toBe(3);
+  });
+});
+
+describe('resetProgress', () => {
+  it('removes the stored key and returns fresh defaults', () => {
+    const storage = createMemoryStorage();
+    recordResult(storage, { level: 2, score: 300, won: true, stars: 3, aliensRescued: 22 });
+    const reset = resetProgress(storage);
+    expect(reset).toEqual(DEFAULT_SHAPE);
+    expect(reset).not.toBe(DEFAULT_PROGRESS);
+    expect(storage.removeItem).toHaveBeenCalledWith(STORAGE_KEY);
+    expect(storage.data.has(STORAGE_KEY)).toBe(false);
+    expect(loadProgress(storage)).toEqual(DEFAULT_SHAPE);
+    reset.starsByLevel[1] = 3;
+    expect(loadProgress(storage).starsByLevel).toEqual({});
+  });
+
+  it('works with safe facades and throwing storage', () => {
+    const raw = createMemoryStorage();
+    const safe = createSafeStorage(raw);
+    saveProgress(safe, { ...DEFAULT_SHAPE, bestScore: 90 });
+    expect(resetProgress(safe)).toEqual(DEFAULT_SHAPE);
+    expect(raw.data.has(STORAGE_KEY)).toBe(false);
+    const throwing = {
+      removeItem() {
+        throw new Error('blocked');
+      },
+    };
+    expect(resetProgress(throwing)).toEqual(DEFAULT_SHAPE);
+    expect(resetProgress(undefined)).toEqual(DEFAULT_SHAPE);
   });
 });
