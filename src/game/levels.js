@@ -633,3 +633,46 @@ export function generateProceduralLevel(level, seed) {
 export function getProceduralRoute(level, seed) {
   return generateProceduralCore(level, seed).route.slice();
 }
+
+/**
+ * Resolves a normalised level configuration for any level number.
+ *
+ * Campaign levels (1..12) return a fresh numeric board parsed from the
+ * frozen catalogue and never expose shared arrays. Levels 13 and above
+ * delegate to {@link generateProceduralLevel} using the provided seed.
+ *
+ * @param {unknown} level Raw level value; normalised with {@link normalizeLevel}.
+ * @param {{ seed?: unknown }} [options] Optional procedural seed.
+ * @returns {{
+ *   level: number,
+ *   name: string,
+ *   tagline: string,
+ *   rows: number,
+ *   cols: number,
+ *   speciesCount: number,
+ *   moves: number,
+ *   par: number,
+ *   board: number[][],
+ *   procedural: boolean
+ * }} Fresh level config.
+ */
+export function getLevelConfig(level, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const resolvedLevel = normalizeLevel(level);
+  if (isCampaignLevel(resolvedLevel)) {
+    const entry = LEVELS[resolvedLevel - 1];
+    return {
+      level: entry.level,
+      name: entry.name,
+      tagline: entry.tagline,
+      rows: entry.rows,
+      cols: entry.cols,
+      speciesCount: entry.speciesCount,
+      moves: entry.moves,
+      par: entry.par,
+      board: parseBoard(entry.board, entry.speciesCount),
+      procedural: false,
+    };
+  }
+  return generateProceduralLevel(resolvedLevel, opts.seed);
+}
