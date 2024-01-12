@@ -14,7 +14,7 @@ import {
   parseBoard,
 } from './board.js';
 import { normalizeSeed } from './random.js';
-import { normalizeLevel } from './levels.js';
+import { getLevelConfig, normalizeLevel } from './levels.js';
 
 /**
  * Creates a fresh zeroed statistics record.
@@ -123,4 +123,36 @@ export function createGameFromConfig(config, options = {}) {
     stats: createEmptyStats(),
     lastEvents: [],
   };
+}
+
+/**
+ * Creates a fresh game state for a campaign, procedural or custom level.
+ *
+ * When `config` is supplied it is delegated to
+ * {@link createGameFromConfig}. Otherwise the level is resolved through
+ * {@link getLevelConfig}: campaign levels use their fixed boards, while
+ * procedural levels are generated from the resolved seed.
+ *
+ * @param {{ level?: number, seed?: number | string, config?: object }} [options] Game options.
+ * @returns {object} Fresh engine state.
+ */
+export function createGame(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const resolvedLevel = normalizeLevel(opts.level === undefined ? 1 : opts.level);
+  if (opts.config !== undefined && opts.config !== null) {
+    return createGameFromConfig(opts.config, { level: resolvedLevel, seed: opts.seed });
+  }
+  const resolvedSeed = normalizeSeed(opts.seed ?? resolvedLevel);
+  const config = getLevelConfig(resolvedLevel, { seed: resolvedSeed });
+  return createGameFromConfig(
+    {
+      board: config.board,
+      moves: config.moves,
+      speciesCount: config.speciesCount,
+      name: config.name,
+      tagline: config.tagline,
+      procedural: config.procedural,
+    },
+    { level: config.level, seed: resolvedSeed },
+  );
 }
