@@ -13,6 +13,13 @@ import {
   initialCaptured,
   parseBoard,
 } from './board.js';
+import {
+  fuelBonus,
+  nextStreak,
+  scoreCapture,
+  starsForMoves,
+  streakMultiplier,
+} from './scoring.js';
 import { normalizeSeed } from './random.js';
 import { getLevelConfig, normalizeLevel } from './levels.js';
 
@@ -155,4 +162,88 @@ export function createGame(options = {}) {
     },
     { level: config.level, seed: resolvedSeed },
   );
+}
+
+/**
+ * Attempts to charge the homing beam to the given colour.
+ *
+ * Rejections return `{ state, moved: false, reason }` with the exact
+ * same state reference and no mutation. Reasons are `'not-playing'`,
+ * `'invalid-color'`, `'same-color'` and `'no-capture'`.
+ *
+ * A valid move floods every reachable alien of that colour aboard,
+ * advances the swarm streak, scores the capture, spends one fuel, pushes
+ * an undo snapshot and starts a fresh event list with a `beam` event.
+ *
+ * @param {object} state Current engine state.
+ * @param {number} color Species / colour id to charge the beam with.
+ * @returns {{ state: object, moved: true } | { state: object, moved: false, reason: string }}
+ *   Result with the next state or the unchanged rejected state.
+ */
+export function chooseColor(state, color) {
+  if (!state || state.status !== 'playing') {
+    return { state, moved: false, reason: 'not-playing' };
+  }
+  if (!Number.isInteger(color) || color < 0 || color >= state.speciesCount) {
+    return { state, moved: false, reason: 'invalid-color' };
+  }
+  if (color === state.beamColor) {
+    return { state, moved: false, reason: 'same-color' };
+  }
+  const capture = computeCapture(state.board, state.captured, color);
+  if (capture.count === 0) {
+    return { state, moved: false, reason: 'no-capture' };
+  }
+  const newStreak = nextStreak(state.streak, capture.count);
+  const points = scoreCapture(capture.count, newStreak);
+  const snapshot = {
+    captured: state.captured,
+    capturedCount: state.capturedCount,
+    beamColor: state.beamColor,
+    movesLeft: state.movesLeft,
+    score: state.score,
+    streak: state.streak,
+    maxStreak: state.maxStreak,
+    winningBonus: state.winningBonus,
+    stats: state.stats,
+    lastEvents: state.lastEvents,
+  };
+  const capturedCount = state.capturedCount + capture.count;
+  const movesLeft = state.movesLeft - 1;
+  const previousMaxStreak = Number.isFinite(state.maxStreak) ? state.maxStreak : 0;
+  const maxStreak = Math.max(previousMaxStreak, newStreak);
+  const stats = {
+    moves: state.stats.moves + 1,
+    aliens: state.stats.aliens + capture.count,
+    undos: state.stats.undos,
+    maxCapture: Math.max(state.stats.maxCapture, capture.count),
+    maxStreak: Math.max(state.stats.maxStreak, newStreak),
+  };
+  const score = state.score + points;
+  const events = [
+    {
+      type: 'beam',
+      color,
+      cells: capture.cells,
+      count: capture.count,
+      points,
+      multiplier: streakMultiplier(newStreak),
+      streak: newStreak,
+    },
+  ];
+  const history = Array.isArray(state.history) ? state.history : [];
+  const newState = {
+    ...state,
+    captured: capture.captured,
+    capturedCount,
+    beamColor: color,
+    movesLeft,
+    score,
+    streak: newStreak,
+    maxStreak,
+    history: [...history, snapshot],
+    stats,
+    lastEvents: events,
+  };
+  return { state: newState, moved: true };
 }
