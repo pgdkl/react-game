@@ -175,6 +175,12 @@ export function createGame(options = {}) {
  * advances the swarm streak, scores the capture, spends one fuel, pushes
  * an undo snapshot and starts a fresh event list with a `beam` event.
  *
+ * When the last alien comes aboard the mission is won: the remaining
+ * fuel bonus is added to the score, `winningBonus` records it, and
+ * `bonus` and `won` events are appended (even if the final move also
+ * emptied the fuel tank). Otherwise, reaching zero fuel marks the
+ * mission lost and appends a `lost` event.
+ *
  * @param {object} state Current engine state.
  * @param {number} color Species / colour id to charge the beam with.
  * @returns {{ state: object, moved: true } | { state: object, moved: false, reason: string }}
@@ -219,7 +225,7 @@ export function chooseColor(state, color) {
     maxCapture: Math.max(state.stats.maxCapture, capture.count),
     maxStreak: Math.max(state.stats.maxStreak, newStreak),
   };
-  const score = state.score + points;
+  let score = state.score + points;
   const events = [
     {
       type: 'beam',
@@ -231,6 +237,33 @@ export function chooseColor(state, color) {
       streak: newStreak,
     },
   ];
+  let status = 'playing';
+  let winningBonus = state.winningBonus;
+  if (capturedCount === state.totalAliens) {
+    status = 'won';
+    const bonus = fuelBonus(movesLeft);
+    score += bonus;
+    winningBonus = bonus;
+    events.push({ type: 'bonus', amount: bonus });
+    events.push({
+      type: 'won',
+      level: state.level,
+      score,
+      movesLeft,
+      stars: starsForMoves(movesLeft, state.moves),
+      capturedCount,
+      totalAliens: state.totalAliens,
+    });
+  } else if (movesLeft <= 0) {
+    status = 'lost';
+    events.push({
+      type: 'lost',
+      level: state.level,
+      score,
+      capturedCount,
+      totalAliens: state.totalAliens,
+    });
+  }
   const history = Array.isArray(state.history) ? state.history : [];
   const newState = {
     ...state,
@@ -239,8 +272,10 @@ export function chooseColor(state, color) {
     beamColor: color,
     movesLeft,
     score,
+    status,
     streak: newStreak,
     maxStreak,
+    winningBonus,
     history: [...history, snapshot],
     stats,
     lastEvents: events,
