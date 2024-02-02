@@ -282,3 +282,50 @@ export function chooseColor(state, color) {
   };
   return { state: newState, moved: true };
 }
+
+/**
+ * Undoes the most recent move while the mission is still in progress.
+ *
+ * Restores the captured grid, beam colour, fuel, score, streak, best
+ * streak, winning bonus, statistics and status from the latest undo
+ * snapshot, removes that snapshot from the history, increments the undo
+ * counter and reports the restore through an `undo` event.
+ *
+ * @param {object} state Current engine state.
+ * @returns {{ state: object, undone: true } | { state: object, undone: false, reason: string }}
+ *   Result with the restored state or the unchanged rejected state.
+ */
+export function undoMove(state) {
+  if (!state || state.status !== 'playing') {
+    return { state, undone: false, reason: 'not-playing' };
+  }
+  const history = Array.isArray(state.history) ? state.history : [];
+  if (history.length === 0) {
+    return { state, undone: false, reason: 'no-history' };
+  }
+  const snapshot = history[history.length - 1];
+  const undosBefore = state.stats && Number.isFinite(state.stats.undos) ? state.stats.undos : 0;
+  const newState = {
+    ...state,
+    captured: snapshot.captured,
+    capturedCount: snapshot.capturedCount,
+    beamColor: snapshot.beamColor,
+    movesLeft: snapshot.movesLeft,
+    score: snapshot.score,
+    streak: snapshot.streak,
+    maxStreak: snapshot.maxStreak === undefined ? state.maxStreak : snapshot.maxStreak,
+    winningBonus: snapshot.winningBonus === undefined ? state.winningBonus : snapshot.winningBonus,
+    status: 'playing',
+    history: history.slice(0, -1),
+    stats: { ...snapshot.stats, undos: undosBefore + 1 },
+    lastEvents: [
+      {
+        type: 'undo',
+        beamColor: snapshot.beamColor,
+        movesLeft: snapshot.movesLeft,
+        score: snapshot.score,
+      },
+    ],
+  };
+  return { state: newState, undone: true };
+}
