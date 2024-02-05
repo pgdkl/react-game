@@ -20,7 +20,7 @@ import {
   starsForMoves,
   streakMultiplier,
 } from './scoring.js';
-import { normalizeSeed } from './random.js';
+import { deriveSeed, normalizeSeed } from './random.js';
 import { getLevelConfig, normalizeLevel } from './levels.js';
 
 /**
@@ -328,4 +328,23 @@ export function undoMove(state) {
     ],
   };
   return { state: newState, undone: true };
+}
+
+/**
+ * Restarts the current level from a completely fresh state.
+ *
+ * Campaign levels recreate their fixed board; procedural levels recreate
+ * the same board from the same seed; a custom `config` may be supplied
+ * to restart with different content. History, score, stats and events
+ * are reset by the fresh game.
+ *
+ * @param {object} state Current engine state.
+ * @param {{ seed?: unknown, config?: object }} [options] Optional seed or config override.
+ * @returns {object} Fresh engine state for the same level.
+ */
+export function restartLevel(state, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const level = state && state.level !== undefined ? state.level : 1;
+  const seed = opts.seed ?? (state ? state.seed : undefined);
+  return createGame({ level, seed, config: opts.config });
 }
