@@ -348,3 +348,20 @@ export function restartLevel(state, options = {}) {
   const seed = opts.seed ?? (state ? state.seed : undefined);
   return createGame({ level, seed, config: opts.config });
 }
+
+/**
+ * Advances to the next level with a freshly derived seed.
+ *
+ * The next seed defaults to `deriveSeed('next', state.seed, state.level + 1)`
+ * so procedural boards vary between levels while staying deterministic.
+ *
+ * @param {object} state Current engine state.
+ * @param {{ seed?: unknown }} [options] Optional explicit seed override.
+ * @returns {object} Fresh engine state for `state.level + 1`.
+ */
+export function nextLevel(state, options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const level = (state && state.level !== undefined ? state.level : 1) + 1;
+  const seed = opts.seed ?? deriveSeed('next', state ? state.seed : 0, level);
+  return createGame({ level, seed });
+}
