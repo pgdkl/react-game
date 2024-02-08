@@ -22,6 +22,7 @@ import {
 } from './scoring.js';
 import { deriveSeed, normalizeSeed } from './random.js';
 import { getLevelConfig, normalizeLevel } from './levels.js';
+import { findHintForPosition } from './solver.js';
 
 /**
  * Creates a fresh zeroed statistics record.
@@ -364,4 +365,35 @@ export function nextLevel(state, options = {}) {
   const level = (state && state.level !== undefined ? state.level : 1) + 1;
   const seed = opts.seed ?? deriveSeed('next', state ? state.seed : 0, level);
   return createGame({ level, seed });
+}
+
+/**
+ * Computes a hint for the current position.
+ *
+ * Returns null unless the mission is still in progress with at least one
+ * stranded alien. Otherwise delegates to {@link findHintForPosition}
+ * using the remaining fuel as the budget.
+ *
+ * @param {object} state Current engine state.
+ * @param {{ maxNodes?: number }} [options] Optional solver node budget override.
+ * @returns {{
+ *   color: number | null,
+ *   solution: number[],
+ *   moves: number,
+ *   feasible: boolean,
+ *   optimal: boolean
+ * } | null} Hint object or null.
+ */
+export function getHint(state, options = {}) {
+  if (!state || state.status !== 'playing') {
+    return null;
+  }
+  if (typeof state.capturedCount === 'number' && state.capturedCount >= state.totalAliens) {
+    return null;
+  }
+  const opts = options && typeof options === 'object' ? options : {};
+  return findHintForPosition(state.board, state.captured, state.beamColor, {
+    movesLeft: state.movesLeft,
+    maxNodes: opts.maxNodes,
+  });
 }
