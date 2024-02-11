@@ -397,3 +397,27 @@ export function getHint(state, options = {}) {
     maxNodes: opts.maxNodes,
   });
 }
+
+/**
+ * Previews how many aliens a colour would capture without changing state.
+ *
+ * Returns zero captures when the mission is not in progress, the colour
+ * is invalid, or the colour matches the current beam.
+ *
+ * @param {object} state Current engine state.
+ * @param {number} color Species / colour id to preview.
+ * @returns {{ count: number, cells: Array<{ row: number, col: number }> }} Preview result.
+ */
+export function previewMove(state, color) {
+  if (!state || state.status !== 'playing') {
+    return { count: 0, cells: [] };
+  }
+  if (!Number.isInteger(color) || color < 0 || color >= state.speciesCount) {
+    return { count: 0, cells: [] };
+  }
+  if (color === state.beamColor) {
+    return { count: 0, cells: [] };
+  }
+  const capture = computeCapture(state.board, state.captured, color);
+  return { count: capture.count, cells: capture.cells };
+}
