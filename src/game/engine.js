@@ -421,3 +421,16 @@ export function previewMove(state, color) {
   const capture = computeCapture(state.board, state.captured, color);
   return { count: capture.count, cells: capture.cells };
 }
+
+/**
+ * Returns the star rating earned by a finished mission.
+ *
+ * @param {object} state Current engine state.
+ * @returns {number} 0 unless the mission is won, otherwise 1..3 stars.
+ */
+export function getStars(state) {
+  if (!state || state.status !== 'won') {
+    return 0;
+  }
+  return starsForMoves(state.movesLeft, state.moves);
+}
