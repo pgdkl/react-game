@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeCapture,
+  countCaptured,
+  initialCaptured,
+  parseBoard,
+} from '../../src/game/board.js';
+import {
   LEVELS,
   getLevelConfig,
   isCampaignLevel,
   normalizeLevel,
 } from '../../src/game/levels.js';
+import { solveOptimal } from '../../src/game/solver.js';
 
 const PROGRESSION = [
   { level: 1, rows: 5, cols: 5, speciesCount: 3 },
@@ -130,5 +137,95 @@ describe('normalizeLevel', () => {
     for (const invalid of [0, -1, -5, 0.5, NaN, Infinity, -Infinity, '4', null, undefined, true, {}, []]) {
       expect(normalizeLevel(invalid)).toBe(1);
     }
+  });
+});
+
+describe('campaign solvability', () => {
+  it('is not initially complete on any campaign level', () => {
+    for (const entry of LEVELS) {
+      const board = parseBoard(entry.board, entry.speciesCount);
+      const captured = initialCaptured(board);
+      expect(countCaptured(captured)).toBeLessThan(entry.rows * entry.cols);
+      expect(captured[0][0]).toBe(true);
+    }
+  });
+
+  it('proves every campaign level optimal at exactly its par value', () => {
+    let totalMs = 0;
+    for (const entry of LEVELS) {
+      const board = parseBoard(entry.board, entry.speciesCount);
+      const captured = initialCaptured(board);
+      const started = performance.now();
+      const result = solveOptimal(board, captured, board[0][0]);
+      const elapsed = performance.now() - started;
+      totalMs += elapsed;
+      expect(result).not.toBeNull();
+      expect(result.optimal).toBe(true);
+      expect(result.moves).toBe(entry.par);
+      expect(result.solution).toHaveLength(entry.par);
+      expect(result.moves).toBeLessThanOrEqual(entry.moves);
+      expect(elapsed).toBeLessThan(500);
+      let current = captured;
+      let beam = board[0][0];
+      for (const color of result.solution) {
+        expect(color).not.toBe(beam);
+        const move = computeCapture(board, current, color);
+        expect(move.count).toBeGreaterThan(0);
+        current = move.captured;
+        beam = color;
+      }
+      expect(countCaptured(current)).toBe(entry.rows * entry.cols);
+    }
+    expect(totalMs).toBeLessThan(2000);
+  });
+});
+
+describe('getLevelConfig for campaign levels', () => {
+  it('returns fresh normalized campaign configs with numeric boards', () => {
+    for (const entry of LEVELS) {
+      const config = getLevelConfig(entry.level);
+      expect(config).toEqual({
+        level: entry.level,
+        name: entry.name,
+        tagline: entry.tagline,
+        rows: entry.rows,
+        cols: entry.cols,
+        speciesCount: entry.speciesCount,
+        moves: entry.moves,
+        par: entry.par,
+        board: parseBoard(entry.board, entry.speciesCount),
+        procedural: false,
+      });
+      expect(Array.isArray(config.board)).toBe(true);
+      expect(Array.isArray(config.board[0])).toBe(true);
+      expect(typeof config.board[0][0]).toBe('number');
+    }
+  });
+
+  it('never exposes shared mutable arrays', () => {
+    const first = getLevelConfig(3);
+    const snapshot = JSON.parse(JSON.stringify(first));
+    first.board[0][0] = 9;
+    first.board.push([9]);
+    first.name = 'Changed';
+    const second = getLevelConfig(3);
+    expect(second).toEqual(snapshot);
+    expect(second.board).not.toBe(first.board);
+    expect(LEVELS[2].board[0][0]).toBe('2');
+    expect(LEVELS[2].name).toBe('Asteroid Alley');
+  });
+
+  it('clamps invalid and fractional levels to campaign entries', () => {
+    for (const invalid of [0, -5, NaN, Infinity, undefined, null, 'nope']) {
+      expect(getLevelConfig(invalid).level).toBe(1);
+      expect(getLevelConfig(invalid).name).toBe('First Contact');
+    }
+    expect(getLevelConfig(2.9).level).toBe(2);
+    expect(getLevelConfig(12.7).level).toBe(12);
+    expect(getLevelConfig(12.7).name).toBe('Homebound');
+  });
+
+  it('ignores procedural seeds for campaign levels', () => {
+    expect(getLevelConfig(4, { seed: 1 })).toEqual(getLevelConfig(4, { seed: 9999 }));
   });
 });
