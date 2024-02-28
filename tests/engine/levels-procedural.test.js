@@ -176,3 +176,109 @@ describe('procedural planned routes', () => {
     expect(result.moves).toBeLessThanOrEqual(config.par);
   });
 });
+
+describe('procedural determinism and variation', () => {
+  it('returns identical configs for the same level and seed', () => {
+    for (const level of [13, 14, 15, 16, 17, 18]) {
+      for (const seed of [0, 1, 42, 'aliens', -7]) {
+        expect(generateProceduralLevel(level, seed)).toEqual(generateProceduralLevel(level, seed));
+      }
+    }
+    expect(generateProceduralLevel(13)).toEqual(generateProceduralLevel(13, 0));
+    expect(generateProceduralLevel(13, undefined)).toEqual(generateProceduralLevel(13, 0));
+    expect(generateProceduralLevel(14, -5)).toEqual(generateProceduralLevel(14, 5));
+    expect(getProceduralRoute(15, 'seed')).toEqual(getProceduralRoute(15, 'seed'));
+  });
+
+  it('varies boards and routes across different seeds', () => {
+    for (const level of [13, 14, 15, 16, 17, 18]) {
+      const boards = new Set();
+      const routes = new Set();
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const config = generateProceduralLevel(level, seed);
+        boards.add(boardToLines(config.board).join('|'));
+        routes.add(getProceduralRoute(level, seed).join(','));
+      }
+      expect(boards.size).toBeGreaterThan(1);
+      expect(routes.size).toBeGreaterThan(1);
+    }
+  });
+
+  it('varies boards across different levels', () => {
+    const first = generateProceduralLevel(13, 11);
+    const second = generateProceduralLevel(14, 11);
+    expect(first.board).not.toEqual(second.board);
+    expect(first.name).not.toBe(second.name);
+  });
+
+  it('returns fresh boards and routes that do not share state', () => {
+    const first = generateProceduralLevel(13, 9);
+    const snapshot = JSON.parse(JSON.stringify(first));
+    const second = generateProceduralLevel(13, 9);
+    expect(second).toEqual(snapshot);
+    expect(second.board).not.toBe(first.board);
+    expect(second.board[0]).not.toBe(first.board[0]);
+    first.board[0][0] = 99;
+    first.name = 'Mutated';
+    expect(generateProceduralLevel(13, 9)).toEqual(snapshot);
+    const route = getProceduralRoute(13, 9);
+    const routeSnapshot = route.slice();
+    route[0] = 99;
+    expect(getProceduralRoute(13, 9)).toEqual(routeSnapshot);
+  });
+});
+
+describe('procedural names and clamping', () => {
+  it('cycles themed names with a unique expedition suffix', () => {
+    const names = [];
+    for (let level = 13; level <= 36; level += 1) {
+      names.push(generateProceduralLevel(level, 1).name);
+    }
+    expect(new Set(names).size).toBe(names.length);
+    expect(generateProceduralLevel(13, 1).name).toBe('Drift Belt 1');
+    expect(generateProceduralLevel(14, 1).name).toBe('Nova Reach 2');
+    expect(generateProceduralLevel(15, 1).name).toBe('Comet Cluster 3');
+    expect(generateProceduralLevel(16, 1).name).toBe('Pulsar Fields 4');
+    expect(generateProceduralLevel(17, 1).name).toBe('Star Harbor 5');
+    expect(generateProceduralLevel(18, 1).name).toBe('Galaxy Gate 6');
+    expect(generateProceduralLevel(19, 1).name).toBe('Drift Belt 7');
+    expect(generateProceduralLevel(24, 1).name).toBe('Galaxy Gate 12');
+    expect(generateProceduralLevel(30, 1).tagline).toBe('Endless Expedition');
+  });
+
+  it('clamps levels below 13 and normalises fractional levels', () => {
+    for (const raw of [0, 1, 5, 12, -5, NaN, Infinity, 'nope', undefined, null]) {
+      const clamped = generateProceduralLevel(raw, 7);
+      expect(clamped.level).toBe(13);
+      expect(clamped.name).toBe('Drift Belt 1');
+      expect(clamped).toEqual(generateProceduralLevel(13, 7));
+    }
+    expect(generateProceduralLevel(12.9, 7)).toEqual(generateProceduralLevel(13, 7));
+    expect(generateProceduralLevel(13.9, 7)).toEqual(generateProceduralLevel(13, 7));
+    expect(generateProceduralLevel(14.9, 7).level).toBe(14);
+  });
+});
+
+describe('getLevelConfig for procedural levels', () => {
+  it('delegates to generateProceduralLevel with the resolved seed', () => {
+    expect(getLevelConfig(13, { seed: 5 })).toEqual(generateProceduralLevel(13, 5));
+    expect(getLevelConfig(17.8, { seed: 5 })).toEqual(generateProceduralLevel(17, 5));
+    expect(getLevelConfig(13)).toEqual(generateProceduralLevel(13, 0));
+    expect(getLevelConfig(20, { seed: 'Star Harbor' }).procedural).toBe(true);
+  });
+
+  it('returns fresh configs on every call', () => {
+    const first = getLevelConfig(16, { seed: 2 });
+    const second = getLevelConfig(16, { seed: 2 });
+    expect(first).toEqual(second);
+    expect(first.board).not.toBe(second.board);
+    first.board[0][0] = 42;
+    expect(getLevelConfig(16, { seed: 2 }).board[0][0]).not.toBe(42);
+  });
+
+  it('keeps campaign precedence below level 13', () => {
+    expect(getLevelConfig(0, { seed: 3 }).level).toBe(1);
+    expect(getLevelConfig(0, { seed: 3 }).procedural).toBe(false);
+    expect(getLevelConfig(12, { seed: 3 }).name).toBe('Homebound');
+  });
+});
