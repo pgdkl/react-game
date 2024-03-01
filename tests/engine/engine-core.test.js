@@ -313,3 +313,322 @@ describe('chooseColor rejections', () => {
     expect(JSON.stringify(frozen)).toBe(before);
   });
 });
+
+describe('chooseColor valid moves', () => {
+  it('applies a capturing move with scoring, stats, snapshot and beam event', () => {
+    const initial = createGameFromConfig({ board: ['0102', '1010', '0101'], moves: 5 });
+    const frozen = deepFreeze(initial);
+    const result = chooseColor(frozen, 1);
+    expect(result.moved).toBe(true);
+    const next = result.state;
+    expect(next).not.toBe(frozen);
+
+    expect(next.capturedCount).toBe(3);
+    expect(next.captured).toEqual([
+      [true, true, false, false],
+      [true, false, false, false],
+      [false, false, false, false],
+    ]);
+    expect(next.beamColor).toBe(1);
+    expect(next.movesLeft).toBe(4);
+    expect(next.score).toBe(50);
+    expect(next.streak).toBe(1);
+    expect(next.maxStreak).toBe(1);
+    expect(next.winningBonus).toBe(0);
+    expect(next.status).toBe('playing');
+    expect(next.stats).toEqual({ moves: 1, aliens: 2, undos: 0, maxCapture: 2, maxStreak: 1 });
+    expect(next.lastEvents).toEqual([
+      {
+        type: 'beam',
+        color: 1,
+        cells: [
+          { row: 0, col: 1 },
+          { row: 1, col: 0 },
+        ],
+        count: 2,
+        points: 50,
+        multiplier: 2,
+        streak: 1,
+      },
+    ]);
+    expect(next.history).toHaveLength(1);
+    expect(next.history[0]).toEqual({
+      captured: initial.captured,
+      capturedCount: initial.capturedCount,
+      beamColor: initial.beamColor,
+      movesLeft: initial.movesLeft,
+      score: initial.score,
+      streak: initial.streak,
+      maxStreak: initial.maxStreak,
+      winningBonus: initial.winningBonus,
+      stats: initial.stats,
+      lastEvents: initial.lastEvents,
+    });
+    expect(next.history).not.toBe(frozen.history);
+
+    // Unchanged fields and references.
+    expect(next.board).toBe(frozen.board);
+    expect(next.level).toBe(frozen.level);
+    expect(next.levelName).toBe(frozen.levelName);
+    expect(next.tagline).toBe(frozen.tagline);
+    expect(next.rows).toBe(frozen.rows);
+    expect(next.cols).toBe(frozen.cols);
+    expect(next.speciesCount).toBe(frozen.speciesCount);
+    expect(next.moves).toBe(frozen.moves);
+    expect(next.totalAliens).toBe(frozen.totalAliens);
+    expect(next.seed).toBe(frozen.seed);
+    expect(next.rngState).toBe(frozen.rngState);
+    expect(next.procedural).toBe(frozen.procedural);
+
+    // Frozen input was not mutated.
+    expect(frozen.capturedCount).toBe(1);
+    expect(frozen.movesLeft).toBe(5);
+    expect(frozen.score).toBe(0);
+    expect(frozen.history).toEqual([]);
+    expect(frozen.stats).toEqual(EMPTY_STATS);
+  });
+
+  it('builds consecutive swarm streaks with multipliers and capture points', () => {
+    let state = createGameFromConfig({ board: ['01111', '01222', '01233', '03332', '00002'], moves: 8 });
+    const counts = [];
+    const points = [];
+    const streaks = [];
+    const multipliers = [];
+    const statuses = [];
+    for (const color of [1, 2, 3]) {
+      const result = chooseColor(state, color);
+      expect(result.moved).toBe(true);
+      state = result.state;
+      const beam = state.lastEvents[0];
+      expect(beam.type).toBe('beam');
+      expect(beam.color).toBe(color);
+      counts.push(beam.count);
+      points.push(beam.points);
+      streaks.push(beam.streak);
+      multipliers.push(beam.multiplier);
+      statuses.push(state.status);
+    }
+    expect(counts).toEqual([6, 6, 5]);
+    expect(streaks).toEqual([1, 2, 3]);
+    expect(multipliers).toEqual([2, 3, 4]);
+    expect(points).toEqual([170, 255, 280]);
+    expect(statuses).toEqual(['playing', 'playing', 'won']);
+    expect(state.score).toBe(830);
+    expect(state.winningBonus).toBe(125);
+    expect(state.streak).toBe(3);
+    expect(state.maxStreak).toBe(3);
+    expect(state.capturedCount).toBe(25);
+    expect(state.movesLeft).toBe(5);
+    expect(state.history).toHaveLength(3);
+    expect(state.stats).toEqual({ moves: 3, aliens: 17, undos: 0, maxCapture: 6, maxStreak: 3 });
+    expect(state.lastEvents.map((event) => event.type)).toEqual(['beam', 'bonus', 'won']);
+  });
+
+  it('resets the streak on a single capture while keeping the best streak', () => {
+    let state = createGameFromConfig({ board: ['012', '102', '222'], moves: 5 });
+    const first = chooseColor(state, 1);
+    state = first.state;
+    expect(state.streak).toBe(1);
+    expect(state.score).toBe(50);
+    const second = chooseColor(state, 2);
+    state = second.state;
+    expect(state.lastEvents[0]).toMatchObject({ count: 5, points: 210, multiplier: 3, streak: 2 });
+    expect(state.score).toBe(260);
+    const third = chooseColor(state, 0);
+    state = third.state;
+    expect(state.lastEvents[0]).toMatchObject({ count: 1, points: 10, multiplier: 1, streak: 0 });
+    expect(state.streak).toBe(0);
+    expect(state.maxStreak).toBe(2);
+    expect(state.stats.maxStreak).toBe(2);
+    expect(state.stats.maxCapture).toBe(5);
+    expect(state.status).toBe('won');
+    expect(state.winningBonus).toBe(50);
+    expect(state.score).toBe(320);
+    expect(state.lastEvents).toEqual([
+      {
+        type: 'beam',
+        color: 0,
+        cells: [{ row: 1, col: 1 }],
+        count: 1,
+        points: 10,
+        multiplier: 1,
+        streak: 0,
+      },
+      { type: 'bonus', amount: 50 },
+      {
+        type: 'won',
+        level: 1,
+        score: 320,
+        movesLeft: 2,
+        stars: 3,
+        capturedCount: 9,
+        totalAliens: 9,
+      },
+    ]);
+  });
+
+  it('keeps snapshots chained and the board reference stable across moves', () => {
+    const start = createGameFromConfig({ board: ['01110', '01222', '01233', '03330', '00000'], moves: 8 });
+    const one = chooseColor(start, 1).state;
+    const two = chooseColor(one, 2).state;
+    expect(two.history).toHaveLength(2);
+    expect(two.history[0]).toBe(one.history[0]);
+    expect(two.history[1].captured).toBe(one.captured);
+    expect(two.history[1].capturedCount).toBe(one.capturedCount);
+    expect(two.history[1].beamColor).toBe(1);
+    expect(two.history[1].movesLeft).toBe(one.movesLeft);
+    expect(two.history[1].score).toBe(one.score);
+    expect(two.history[1].stats).toBe(one.stats);
+    expect(two.board).toBe(start.board);
+    expect(two.lastEvents).not.toBe(one.lastEvents);
+    expect(one.lastEvents).toHaveLength(1);
+    expect(two.capturedCount).toBe(19);
+  });
+});
+
+describe('chooseColor outcomes', () => {
+  it('loses when fuel runs out with aliens still stranded', () => {
+    const initial = createGameFromConfig({ board: ['0102', '1010', '0101'], moves: 1 });
+    const result = chooseColor(initial, 1);
+    expect(result.moved).toBe(true);
+    const state = result.state;
+    expect(state.status).toBe('lost');
+    expect(state.movesLeft).toBe(0);
+    expect(state.capturedCount).toBe(3);
+    expect(state.score).toBe(50);
+    expect(state.winningBonus).toBe(0);
+    expect(state.streak).toBe(1);
+    expect(state.lastEvents).toEqual([
+      {
+        type: 'beam',
+        color: 1,
+        cells: [
+          { row: 0, col: 1 },
+          { row: 1, col: 0 },
+        ],
+        count: 2,
+        points: 50,
+        multiplier: 2,
+        streak: 1,
+      },
+      { type: 'lost', level: 1, score: 50, capturedCount: 3, totalAliens: 12 },
+    ]);
+    expect(chooseColor(state, 2)).toEqual({ state, moved: false, reason: 'not-playing' });
+  });
+
+  it('wins with a fuel bonus when moves remain', () => {
+    const initial = createGameFromConfig({ board: ['011', '022'], moves: 5 });
+    const first = chooseColor(initial, 1).state;
+    const second = chooseColor(first, 2).state;
+    expect(second.status).toBe('won');
+    expect(second.capturedCount).toBe(6);
+    expect(second.movesLeft).toBe(3);
+    expect(second.score).toBe(200);
+    expect(second.winningBonus).toBe(75);
+    expect(second.lastEvents).toEqual([
+      {
+        type: 'beam',
+        color: 2,
+        cells: [
+          { row: 1, col: 1 },
+          { row: 1, col: 2 },
+        ],
+        count: 2,
+        points: 75,
+        multiplier: 3,
+        streak: 2,
+      },
+      { type: 'bonus', amount: 75 },
+      {
+        type: 'won',
+        level: 1,
+        score: 200,
+        movesLeft: 3,
+        stars: 3,
+        capturedCount: 6,
+        totalAliens: 6,
+      },
+    ]);
+  });
+
+  it('wins even when the final capture empties the fuel tank', () => {
+    const initial = createGameFromConfig({ board: ['01', '11'], moves: 1 });
+    const result = chooseColor(initial, 1);
+    const state = result.state;
+    expect(state.status).toBe('won');
+    expect(state.movesLeft).toBe(0);
+    expect(state.capturedCount).toBe(4);
+    expect(state.score).toBe(80);
+    expect(state.winningBonus).toBe(0);
+    expect(state.lastEvents[1]).toEqual({ type: 'bonus', amount: 0 });
+    expect(state.lastEvents[2]).toEqual({
+      type: 'won',
+      level: 1,
+      score: 80,
+      movesLeft: 0,
+      stars: 1,
+      capturedCount: 4,
+      totalAliens: 4,
+    });
+    expect(state.lastEvents.map((event) => event.type)).toEqual(['beam', 'bonus', 'won']);
+  });
+
+  it('caps the multiplier at five for a fourth consecutive swarm and carries metadata', () => {
+    const initial = createGameFromConfig(
+      {
+        board: ['011111', '012222', '012333', '022344', '003344'],
+        moves: 10,
+        name: 'Long Swarm',
+        speciesCount: 5,
+      },
+      { level: 7 },
+    );
+    expect(initial.rows).toBe(5);
+    expect(initial.cols).toBe(6);
+    expect(initial.capturedCount).toBe(6);
+    let state = initial;
+    const expectedPoints = [200, 300, 340, 275];
+    const expectedMultipliers = [2, 3, 4, 5];
+    const expectedCounts = [7, 7, 6, 4];
+    [1, 2, 3, 4].forEach((color, index) => {
+      state = chooseColor(state, color).state;
+      expect(state.lastEvents[0].count).toBe(expectedCounts[index]);
+      expect(state.lastEvents[0].multiplier).toBe(expectedMultipliers[index]);
+      expect(state.lastEvents[0].points).toBe(expectedPoints[index]);
+      expect(state.streak).toBe(index + 1);
+    });
+    expect(state.level).toBe(7);
+    expect(state.levelName).toBe('Long Swarm');
+    expect(state.status).toBe('won');
+    expect(state.capturedCount).toBe(30);
+    expect(state.score).toBe(1265);
+    expect(state.winningBonus).toBe(150);
+    expect(state.movesLeft).toBe(6);
+    expect(state.maxStreak).toBe(4);
+    expect(state.stats).toEqual({ moves: 4, aliens: 24, undos: 0, maxCapture: 7, maxStreak: 4 });
+    expect(state.lastEvents[1]).toEqual({ type: 'bonus', amount: 150 });
+    expect(state.lastEvents[2]).toMatchObject({
+      type: 'won',
+      level: 7,
+      score: 1265,
+      movesLeft: 6,
+      stars: 3,
+      capturedCount: 30,
+      totalAliens: 30,
+    });
+  });
+
+  it('does not mutate deeply frozen state and reuses unchanged references', () => {
+    const start = deepFreeze(createGameFromConfig({ board: ['011', '022'], moves: 4 }));
+    const before = JSON.stringify(start);
+    const one = chooseColor(start, 1).state;
+    expect(JSON.stringify(start)).toBe(before);
+    expect(one.board).toBe(start.board);
+    expect(one.history[0].captured).toBe(start.captured);
+    deepFreeze(one);
+    const two = chooseColor(one, 2);
+    expect(two.moved).toBe(true);
+    expect(two.state.status).toBe('won');
+    expect(two.state.winningBonus).toBe(50);
+  });
+});
