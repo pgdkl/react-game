@@ -3,8 +3,22 @@ import {
   chooseColor,
   createGame,
   createGameFromConfig,
+  nextLevel,
+  previewMove,
+  restartLevel,
   undoMove,
 } from '../../src/game/engine.js';
+import { generateProceduralLevel, getLevelConfig } from '../../src/game/levels.js';
+import { deriveSeed } from '../../src/game/random.js';
+
+const findProductiveColor = (state) => {
+  for (let color = 0; color < state.speciesCount; color += 1) {
+    if (previewMove(state, color).count > 0) {
+      return color;
+    }
+  }
+  return null;
+};
 
 const deepFreeze = (value) => {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -141,5 +155,157 @@ describe('undoMove', () => {
     expect(result.undone).toBe(true);
     expect(JSON.stringify(moved)).toBe(before);
     expect(result.state.stats.undos).toBe(1);
+  });
+});
+
+describe('restartLevel', () => {
+  it('recreates a campaign level fresh from the same seed', () => {
+    const initial = createGame({ level: 3 });
+    const color = findProductiveColor(initial);
+    expect(color).not.toBeNull();
+    const moved = chooseColor(initial, color).state;
+    expect(moved.score).toBeGreaterThan(0);
+    expect(moved.history).toHaveLength(1);
+
+    const restarted = restartLevel(moved);
+    expect(restarted).toEqual(createGame({ level: 3, seed: moved.seed }));
+    expect(restarted).not.toBe(moved);
+    expect(restarted.level).toBe(3);
+    expect(restarted.levelName).toBe(initial.levelName);
+    expect(restarted.status).toBe('playing');
+    expect(restarted.score).toBe(0);
+    expect(restarted.movesLeft).toBe(initial.moves);
+    expect(restarted.captured).toEqual(initial.captured);
+    expect(restarted.capturedCount).toBe(initial.capturedCount);
+    expect(restarted.beamColor).toBe(initial.beamColor);
+    expect(restarted.history).toEqual([]);
+    expect(restarted.stats).toEqual({ moves: 0, aliens: 0, undos: 0, maxCapture: 0, maxStreak: 0 });
+    expect(restarted.lastEvents).toEqual([]);
+    expect(moved.history).toHaveLength(1);
+  });
+
+  it('recreates the exact same procedural board for the same seed', () => {
+    const initial = createGame({ level: 13, seed: 42 });
+    const color = findProductiveColor(initial);
+    const moved = chooseColor(initial, color).state;
+    const restarted = restartLevel(moved);
+    expect(restarted).toEqual(createGame({ level: 13, seed: 42 }));
+    expect(restarted.board).toEqual(initial.board);
+    expect(restarted.levelName).toBe('Drift Belt 1');
+    expect(restarted.procedural).toBe(true);
+    expect(restarted.movesLeft).toBe(16);
+    expect(restarted.seed).toBe(42);
+  });
+
+  it('restarts finished missions and resets outcomes', () => {
+    const won = chooseColor(
+      createGameFromConfig({ board: ['01', '11'], moves: 1 }, { level: 4, seed: 11 }),
+      1,
+    ).state;
+    expect(won.status).toBe('won');
+    const restarted = restartLevel(won);
+    expect(restarted.status).toBe('playing');
+    expect(restarted.level).toBe(4);
+    expect(restarted.levelName).toBe(getLevelConfig(4).name);
+    expect(restarted).toEqual(createGame({ level: 4, seed: 11 }));
+    expect(restarted.score).toBe(0);
+    expect(restarted.winningBonus).toBe(0);
+    expect(restarted.history).toEqual([]);
+  });
+
+  it('accepts explicit seed and config overrides', () => {
+    const config = { board: ['011', '022'], moves: 3, name: 'Custom Restart' };
+    const initial = createGame({ level: 2, seed: 5, config });
+    const moved = chooseColor(initial, 1).state;
+    const restarted = restartLevel(moved, { config });
+    expect(restarted).toEqual(initial);
+    expect(restarted.levelName).toBe('Custom Restart');
+    expect(restarted.movesLeft).toBe(3);
+
+    const reseeded = restartLevel(moved, { config, seed: 99 });
+    expect(reseeded.seed).toBe(99);
+    expect(reseeded.board).toEqual(initial.board);
+    expect(reseeded.status).toBe('playing');
+
+    const procedural = createGame({ level: 13, seed: 42 });
+    const otherSeed = restartLevel(procedural, { seed: 7 });
+    expect(otherSeed.seed).toBe(7);
+    expect(otherSeed.board).toEqual(generateProceduralLevel(13, 7).board);
+  });
+});
+
+describe('nextLevel', () => {
+  it('advances to the next campaign level with a derived seed', () => {
+    const first = createGame({ level: 1 });
+    const next = nextLevel(first);
+    const expectedSeed = deriveSeed('next', first.seed, 2);
+    expect(next.level).toBe(2);
+    expect(next.levelName).toBe('Moonbeam');
+    expect(next.rows).toBe(6);
+    expect(next.cols).toBe(6);
+    expect(next.speciesCount).toBe(3);
+    expect(next.moves).toBe(7);
+    expect(next.movesLeft).toBe(7);
+    expect(next.procedural).toBe(false);
+    expect(next.seed).toBe(expectedSeed);
+    expect(next.rngState).toBe(expectedSeed);
+    expect(next.seed).not.toBe(first.seed);
+    expect(next.board).toEqual(getLevelConfig(2).board);
+    expect(next.status).toBe('playing');
+    expect(next.score).toBe(0);
+    expect(next.history).toEqual([]);
+    expect(next.stats).toEqual({ moves: 0, aliens: 0, undos: 0, maxCapture: 0, maxStreak: 0 });
+    expect(next.lastEvents).toEqual([]);
+    expect(nextLevel(first)).toEqual(next);
+  });
+
+  it('moves from the last campaign level into procedural level 13', () => {
+    const last = createGame({ level: 12 });
+    const next = nextLevel(last);
+    const expectedSeed = deriveSeed('next', last.seed, 13);
+    expect(next.level).toBe(13);
+    expect(next.levelName).toBe('Drift Belt 1');
+    expect(next.procedural).toBe(true);
+    expect(next.rows).toBe(8);
+    expect(next.moves).toBe(16);
+    expect(next.seed).toBe(expectedSeed);
+    expect(next.board).toEqual(generateProceduralLevel(13, expectedSeed).board);
+  });
+
+  it('advances procedural levels with a fresh derived seed', () => {
+    const current = createGame({ level: 13, seed: 42 });
+    const next = nextLevel(current);
+    const expectedSeed = deriveSeed('next', 42, 14);
+    expect(next.level).toBe(14);
+    expect(next.levelName).toBe('Nova Reach 2');
+    expect(next.procedural).toBe(true);
+    expect(next.seed).toBe(expectedSeed);
+    expect(next.board).toEqual(generateProceduralLevel(14, expectedSeed).board);
+    expect(next.board).not.toEqual(current.board);
+  });
+
+  it('honours an explicit seed override', () => {
+    const current = createGame({ level: 13, seed: 5 });
+    const next = nextLevel(current, { seed: 123 });
+    expect(next.level).toBe(14);
+    expect(next.seed).toBe(123);
+    expect(next.board).toEqual(generateProceduralLevel(14, 123).board);
+  });
+
+  it('starts a fresh playing state even when called on a finished mission', () => {
+    const won = chooseColor(
+      createGameFromConfig({ board: ['01', '11'], moves: 1 }, { level: 4, seed: 9 }),
+      1,
+    ).state;
+    const next = nextLevel(won);
+    expect(next.level).toBe(5);
+    expect(next.levelName).toBe(getLevelConfig(5).name);
+    expect(next.status).toBe('playing');
+    expect(next.score).toBe(0);
+    expect(next.winningBonus).toBe(0);
+    expect(next.history).toEqual([]);
+    expect(next.lastEvents).toEqual([]);
+    expect(next.movesLeft).toBe(getLevelConfig(5).moves);
+    expect(next.seed).toBe(deriveSeed('next', 9, 5));
   });
 });
