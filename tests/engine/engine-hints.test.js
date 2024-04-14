@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   computeCapture,
   countCaptured,
@@ -11,8 +11,12 @@ import {
   createGameFromConfig,
   getHint,
   getStars,
+  nextLevel,
   previewMove,
+  restartLevel,
+  undoMove,
 } from '../../src/game/engine.js';
+import { LEVELS } from '../../src/game/levels.js';
 import { greedySolution } from '../../src/game/solver.js';
 
 const deepFreeze = (value) => {
@@ -109,5 +113,174 @@ describe('getStars', () => {
     expect(getStars({ ...base, movesLeft: 3 })).toBe(2);
     expect(getStars({ ...base, movesLeft: 2 })).toBe(1);
     expect(getStars({ ...base, movesLeft: 0 })).toBe(1);
+  });
+});
+
+describe('getHint', () => {
+  it('returns null when the mission is not in progress or nothing is stranded', () => {
+    const playing = createGame({ level: 1 });
+    expect(getHint(playing)).not.toBeNull();
+    expect(getHint({ ...playing, status: 'won' })).toBeNull();
+    expect(getHint({ ...playing, status: 'lost' })).toBeNull();
+    expect(getHint(null)).toBeNull();
+    const allCaptured = playing.captured.map((row) => row.map(() => true));
+    expect(
+      getHint({ ...playing, captured: allCaptured, capturedCount: playing.totalAliens }),
+    ).toBeNull();
+    const won = chooseColor(createGameFromConfig({ board: ['01', '11'], moves: 1 }), 1).state;
+    expect(getHint(won)).toBeNull();
+    const lost = chooseColor(
+      createGameFromConfig({ board: ['0102', '1010', '0101'], moves: 1 }),
+      1,
+    ).state;
+    expect(getHint(lost)).toBeNull();
+  });
+
+  it('returns an optimal proven hint on a small custom level', () => {
+    const state = createGameFromConfig({ board: ['012', '120', '201'], moves: 8 });
+    expect(getHint(state)).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: true,
+      optimal: true,
+    });
+    expect(getHint(state, { maxNodes: 150000 })).toEqual(getHint(state));
+  });
+
+  it('falls back to an infeasible greedy hint when fuel is short', () => {
+    const game = createGameFromConfig({ board: ['012', '120', '201'], moves: 8 });
+    const tight = { ...game, movesLeft: 2 };
+    expect(getHint(tight)).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: false,
+      optimal: false,
+    });
+    expect(getHint({ ...game, movesLeft: 0 })).toEqual({
+      color: 1,
+      solution: [1, 2, 0, 1],
+      moves: 4,
+      feasible: false,
+      optimal: false,
+    });
+  });
+
+  it('falls back to greedy when the node budget blocks the optimal search', () => {
+    const game = createGameFromConfig({ board: ['012', '120', '201'], moves: 8 });
+    const greedy = greedySolution(
+      parseBoard(['012', '120', '201'], 3),
+      initialCaptured(parseBoard(['012', '120', '201'], 3)),
+      0,
+    );
+    const hint = getHint(game, { maxNodes: 0 });
+    expect(hint).toEqual({
+      color: greedy.solution[0],
+      solution: greedy.solution,
+      moves: greedy.moves,
+      feasible: greedy.moves <= game.movesLeft,
+      optimal: false,
+    });
+  });
+
+  it('returns an optimal feasible hint for every campaign opening position', () => {
+    for (const entry of LEVELS) {
+      const state = createGame({ level: entry.level });
+      const hint = getHint(state);
+      expect(hint).not.toBeNull();
+      expect(hint.optimal).toBe(true);
+      expect(hint.feasible).toBe(true);
+      expect(hint.moves).toBe(entry.par);
+      expect(hint.solution).toHaveLength(entry.par);
+      expect(hint.color).toBe(hint.solution[0]);
+      expect(hint.color).not.toBe(state.beamColor);
+      const move = previewMove(state, hint.color);
+      expect(move.count).toBeGreaterThan(0);
+      expect(move.count).toBeLessThanOrEqual(entry.rows * entry.cols);
+    }
+  });
+
+  it('provides a hint whose solution wins when played through', () => {
+    const start = createGameFromConfig({ board: ['012', '120', '201'], moves: 8 });
+    const hint = getHint(start);
+    let state = start;
+    for (const color of hint.solution) {
+      const result = chooseColor(state, color);
+      expect(result.moved).toBe(true);
+      state = result.state;
+    }
+    expect(state.status).toBe('won');
+    expect(state.capturedCount).toBe(9);
+    expect(state.movesLeft).toBe(4);
+    expect(getHint(state)).toBeNull();
+  });
+
+  it('is deterministic and never mutates frozen state', () => {
+    const frozen = deepFreeze(createGame({ level: 5 }));
+    const before = JSON.stringify(frozen);
+    const first = getHint(frozen);
+    const second = getHint(frozen);
+    expect(second).toEqual(first);
+    expect(JSON.stringify(frozen)).toBe(before);
+  });
+});
+
+describe('determinism and purity', () => {
+  it('produces identical states and hints for identical inputs', () => {
+    const a = createGame({ level: 13, seed: 'same-seed' });
+    const b = createGame({ level: 13, seed: 'same-seed' });
+    expect(b).toEqual(a);
+    const hintA = getHint(a);
+    const hintB = getHint(b);
+    expect(hintB).toEqual(hintA);
+    const nextA = chooseColor(a, hintA.color);
+    const nextB = chooseColor(b, hintB.color);
+    expect(nextA.moved).toBe(true);
+    expect(nextB.state).toEqual(nextA.state);
+  });
+
+  it('does not rely on Math.random', () => {
+    const spy = vi.spyOn(Math, 'random').mockImplementation(() => {
+      throw new Error('Math.random must not be used by the engine');
+    });
+    try {
+      let state = createGame({ level: 13, seed: 4 });
+      const hint = getHint(state);
+      expect(hint).not.toBeNull();
+      expect(previewMove(state, hint.color).count).toBeGreaterThan(0);
+      expect(hint.solution.length).toBeGreaterThan(0);
+      for (const color of hint.solution) {
+        const result = chooseColor(state, color);
+        expect(result.moved).toBe(true);
+        state = result.state;
+        if (state.status !== 'playing') {
+          break;
+        }
+      }
+      expect(state.status).toBe('won');
+      expect(getStars(state)).toBeGreaterThanOrEqual(1);
+      const undone = undoMove(state);
+      expect(undone.undone).toBe(false);
+      const restarted = restartLevel(state);
+      expect(restarted.status).toBe('playing');
+      const next = nextLevel(restarted);
+      expect(next.level).toBe(14);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('handles deeply frozen boards through hint and move flows', () => {
+    const start = deepFreeze(createGameFromConfig({ board: ['011', '022'], moves: 4 }));
+    const preview = previewMove(start, 1);
+    expect(preview.count).toBe(2);
+    const move = chooseColor(start, 1);
+    expect(move.moved).toBe(true);
+    const hint = getHint(move.state);
+    expect(hint).not.toBeNull();
+    expect(hint.optimal).toBe(true);
+    expect(hint.color).toBe(2);
+    expect(undoMove(move.state).state.capturedCount).toBe(2);
   });
 });
