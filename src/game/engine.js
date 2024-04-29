@@ -434,3 +434,16 @@ export function getStars(state) {
   }
   return starsForMoves(state.movesLeft, state.moves);
 }
+
+/**
+ * Convenience wrapper around {@link chooseColor} that returns only the
+ * resulting state. Rejected choices return the original state reference
+ * unchanged.
+ *
+ * @param {object} state Current engine state.
+ * @param {number} color Species / colour id to charge the beam with.
+ * @returns {object} Next state, or the same state when the move is rejected.
+ */
+export function applyColor(state, color) {
+  return chooseColor(state, color).state;
+}
