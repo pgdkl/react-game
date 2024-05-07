@@ -152,7 +152,7 @@ export const LEVELS = deepFreeze([
   {
     level: 6,
     name: 'Comet Tail',
-    tagline: "Ride the comet's wake and gather every straggler.",
+    tagline: 'Ride the comet\'s wake and gather every straggler.',
     rows: 8,
     cols: 8,
     speciesCount: 5,
