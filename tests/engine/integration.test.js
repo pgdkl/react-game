@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as engine from '../../src/game/index.js';
 
@@ -274,5 +277,68 @@ describe('representative engine flow through the barrel', () => {
     expect(engine.findHintForPosition(board, captured, 0, { movesLeft: 2 }).optimal).toBe(true);
     expect(engine.nextRandom(1).state).toBe(1015568748);
     expect(engine.deriveSeed('a')).toBe(engine.deriveSeed('a'));
+  });
+});
+
+describe('engine source hygiene', () => {
+  const gameDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/game');
+  const files = readdirSync(gameDir).filter((name) => name.endsWith('.js')).sort();
+  const sources = files.map((name) => ({
+    name,
+    text: readFileSync(path.join(gameDir, name), 'utf8'),
+  }));
+
+  it('contains exactly the nine documented engine modules', () => {
+    expect(files).toEqual([
+      'board.js',
+      'constants.js',
+      'engine.js',
+      'index.js',
+      'levels.js',
+      'random.js',
+      'scoring.js',
+      'solver.js',
+      'storage.js',
+    ]);
+  });
+
+  it('never calls Math.random or reads the clock', () => {
+    for (const { name, text } of sources) {
+      expect(text, name).not.toMatch(/Math\.random\s*\(/);
+      expect(text, name).not.toMatch(/\bDate\b/);
+      expect(text, name).not.toMatch(/performance\.now/);
+      expect(text, name).not.toMatch(/setTimeout|setInterval/);
+    }
+  });
+
+  it('has no runtime dependencies beyond relative engine modules', () => {
+    for (const { name, text } of sources) {
+      const specifiers = [];
+      for (const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
+        specifiers.push(match[1]);
+      }
+      for (const match of text.matchAll(/import\s+['"]([^'"]+)['"]/g)) {
+        specifiers.push(match[1]);
+      }
+      for (const specifier of specifiers) {
+        expect(specifier, `${name} imports ${specifier}`).toMatch(/^\.\/[a-z]+\.js$/);
+      }
+    }
+  });
+
+  it('keeps a consistent JSDoc, single-quote and two-space style', () => {
+    for (const { name, text } of sources) {
+      expect(text, name).toContain('/**');
+      expect(text, name).not.toContain('\t');
+      expect(text, name).not.toMatch(/"/);
+      const lines = text.split('\n');
+      for (const line of lines) {
+        if (line.trimStart().startsWith('*')) {
+          continue;
+        }
+        const indent = line.match(/^ */)[0].length;
+        expect(indent % 2, `${name}: ${line}`).toBe(0);
+      }
+    }
   });
 });
