@@ -5,6 +5,7 @@ import {
   initialCaptured,
   parseBoard,
 } from '../../src/game/board.js';
+import { LEVELS, generateProceduralLevel } from '../../src/game/levels.js';
 import { deriveSeed, randomInt } from '../../src/game/random.js';
 import {
   findHintForPosition,
@@ -444,5 +445,56 @@ describe('findHintForPosition', () => {
     const second = findHintForPosition(frozenBoard, frozenCaptured, 0, { movesLeft: 5 });
     expect(second).toEqual(first);
     expect(JSON.stringify(frozenCaptured)).toBe(JSON.stringify(captured));
+  });
+});
+
+describe('solver performance sanity', () => {
+  it('solves a 5x5 crafted board quickly', () => {
+    const board = parseBoard(['01210', '12021', '20102', '01021', '12102'], 5);
+    const captured = initialCaptured(board);
+    const started = performance.now();
+    const result = solveOptimal(board, captured, board[0][0]);
+    const elapsed = performance.now() - started;
+    expect(result.moves).toBe(9);
+    expect(elapsed).toBeLessThan(60);
+  });
+
+  it('solves every campaign level optimally with low average latency', () => {
+    const startedAll = performance.now();
+    for (const entry of LEVELS) {
+      const board = parseBoard(entry.board, entry.speciesCount);
+      const captured = initialCaptured(board);
+      const started = performance.now();
+      const result = solveOptimal(board, captured, board[0][0]);
+      const elapsed = performance.now() - started;
+      expect(result).not.toBeNull();
+      expect(result.optimal).toBe(true);
+      expect(result.moves).toBe(entry.par);
+      expect(elapsed).toBeLessThan(300);
+    }
+    const total = performance.now() - startedAll;
+    const average = total / LEVELS.length;
+    expect(average).toBeLessThan(60);
+    expect(total).toBeLessThan(1500);
+  });
+
+  it('returns procedural hints quickly within the node budget', () => {
+    for (let level = 13; level <= 18; level += 1) {
+      const config = generateProceduralLevel(level, 0);
+      const lines = config.board.map((row) => row.join(''));
+      const board = parseBoard(lines, 6);
+      const captured = initialCaptured(board);
+      const started = performance.now();
+      const hint = findHintForPosition(board, captured, board[0][0], {
+        movesLeft: config.moves,
+        maxNodes: 150000,
+      });
+      const elapsed = performance.now() - started;
+      expect(hint).not.toBeNull();
+      expect(hint.optimal).toBe(true);
+      expect(hint.feasible).toBe(true);
+      expect(hint.moves).toBeLessThanOrEqual(config.par);
+      expect(elapsed).toBeLessThan(60);
+    }
   });
 });
