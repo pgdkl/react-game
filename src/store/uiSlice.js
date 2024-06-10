@@ -50,6 +50,41 @@ const uiSlice = createSlice({
       state.levelsOpen = false;
     },
     /**
+     * Stores the active hint or clears it when given a nullish payload.
+     *
+     * @param {object} state Current UI slice state.
+     * @param {{ payload?: object | null }} action Hint object or null.
+     */
+    hintSet(state, action) {
+      state.hint = action.payload && typeof action.payload === 'object' ? action.payload : null;
+    },
+    /** Clears the active hint. */
+    hintCleared(state) {
+      state.hint = null;
+    },
+    /**
+     * Stores the latest visual flash event (invalid move, capture, undo).
+     *
+     * @param {object} state Current UI slice state.
+     * @param {{ payload?: object | null }} action Flash descriptor or null.
+     */
+    flashSet(state, action) {
+      state.flash = action.payload && typeof action.payload === 'object' ? action.payload : null;
+    },
+    /** Clears the latest visual flash event. */
+    flashCleared(state) {
+      state.flash = null;
+    },
+    /**
+     * Updates the polite live-region announcement text.
+     *
+     * @param {object} state Current UI slice state.
+     * @param {{ payload?: unknown }} action Announcement string.
+     */
+    announcementSet(state, action) {
+      state.announcement = typeof action.payload === 'string' ? action.payload : '';
+    },
+    /**
      * Resets transient interface state when a fresh game is loaded.
      *
      * @param {object} state Current UI slice state.
@@ -60,6 +95,9 @@ const uiSlice = createSlice({
       state.started = typeof payload.started === 'boolean' ? payload.started : true;
       state.helpOpen = false;
       state.levelsOpen = false;
+      state.hint = null;
+      state.flash = null;
+      state.announcement = '';
     },
   },
 });
@@ -71,6 +109,11 @@ export const {
   levelsOpened,
   levelsClosed,
   overlayClosed,
+  hintSet,
+  hintCleared,
+  flashSet,
+  flashCleared,
+  announcementSet,
   uiResetForGame,
 } = uiSlice.actions;
 
