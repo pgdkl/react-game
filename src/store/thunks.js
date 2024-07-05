@@ -10,7 +10,7 @@
 
 import { SPECIES, chooseColor } from '../game/index.js';
 import { gameReplaced } from './gameSlice.js';
-import { announcementSet, flashSet } from './uiSlice.js';
+import { announcementSet, flashSet, hintCleared } from './uiSlice.js';
 import { selectOverlay } from './selectors.js';
 
 /** Monotonic counter so repeated flashes are distinguishable. */
@@ -94,9 +94,24 @@ export const attemptColor = (color) => (dispatch, getState) => {
   const species = speciesFor(color) || speciesFor(next.beamColor);
   const count = beamEvent ? beamEvent.count : 0;
   const points = beamEvent ? beamEvent.points : 0;
+  const streak = beamEvent && typeof beamEvent.streak === 'number' ? beamEvent.streak : next.streak;
   const plural = count === 1 ? '' : 's';
-  dispatch(announcementSet(
-    `Rescued ${count} ${species ? species.name : 'alien'}${plural} for ${points} points. Fuel ${next.movesLeft} left. Score ${next.score}.`,
-  ));
+  let message = `Rescued ${count} ${species ? species.name : 'alien'}${plural} for ${points} points. Fuel ${next.movesLeft} left. Score ${next.score}.`;
+  if (next.status === 'won') {
+    message += ' All aliens are home!';
+  } else if (next.status === 'lost') {
+    message += ` The fuel is spent — ${next.capturedCount} of ${next.totalAliens} aliens made it aboard.`;
+  }
+  dispatch(gameReplaced(next));
+  dispatch(hintCleared());
+  dispatch(flashSet({
+    kind: 'capture',
+    species: species ? color : null,
+    count,
+    points,
+    streak,
+    nonce: nextFlashNonce(),
+  }));
+  dispatch(announcementSet(message));
   return { moved: true };
 };
