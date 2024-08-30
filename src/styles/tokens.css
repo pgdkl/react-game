@@ -1,0 +1,62 @@
+/*
+ * Design tokens for Aliens Go Home.
+ *
+ * A cosmic arcade / mission-control identity: deep indigo space, glowing
+ * violet and cyan accents, warm gold for rewards and vivid species
+ * colours taken from the engine roster. No external fonts or images.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Deep space surfaces */
+  --space-void: #05071a;
+  --space-deep: #070a1c;
+  --space-mid: #0b1026;
+  --space-raise: #131a3e;
+  --glass: rgba(18, 24, 56, 0.72);
+  --glass-strong: rgba(14, 19, 46, 0.9);
+  --glass-soft: rgba(24, 32, 74, 0.55);
+  --panel-bg: linear-gradient(165deg, rgba(26, 34, 78, 0.78), rgba(10, 14, 38, 0.84));
+  --card-bg: linear-gradient(160deg, rgba(26, 34, 78, 0.74), rgba(12, 16, 42, 0.8));
+  --well-bg: rgba(7, 10, 30, 0.66);
+
+  /* Borders and lines */
+  --border: rgba(140, 170, 255, 0.18);
+  --border-strong: rgba(155, 195, 255, 0.36);
+  --border-glow: rgba(76, 216, 255, 0.55);
+
+  /* Accent colours */
+  --violet: #7c5cff;
+  --violet-soft: #b790ff;
+  --cyan: #4cd8ff;
+  --cyan-soft: #9be9ff;
+  --magenta: #ff4fa3;
+  --lime: #7ef29d;
+  --gold: #ffd166;
+  --coral: #ff7c95;
+  --orange: #ffa25e;
+
+  /* Text on dark surfaces (body text >= 4.5:1 contrast) */
+  --text: #f4f7ff;
+  --text-soft: #d8e0fa;
+  --text-muted: #a6b2d9;
+  --ink: #060a1c;
+
+  /* Semantic states */
+  --success: #7ef29d;
+  --danger: #ff6b8b;
+  --danger-soft: #ffb3c2;
+  --warning: #ffd166;
+  --focus-ring: #ffd166;
+  --focus-ring-soft: rgba(255, 209, 102, 0.45);
+
+  /* Typography stacks (system fonts only) */
+  --font-display: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+
+  /* Layout */
+  --layout-max: 1120px;
+  --layout-gutter: 24px;
+}
