@@ -59,4 +59,62 @@
   /* Layout */
   --layout-max: 1120px;
   --layout-gutter: 24px;
+
+  /* Species palette (mirrors SPECIES in src/game/constants.js) */
+  --species-0: #7ef29d;
+  --species-0-dark: #17683a;
+  --species-0-accent: #dcffe8;
+  --species-1: #62c7ff;
+  --species-1-dark: #145a94;
+  --species-1-accent: #e0f5ff;
+  --species-2: #ffd166;
+  --species-2-dark: #966006;
+  --species-2-accent: #fff5d6;
+  --species-3: #ff7c95;
+  --species-3-dark: #9e2142;
+  --species-3-accent: #ffe2e9;
+  --species-4: #b790ff;
+  --species-4-dark: #52279c;
+  --species-4-accent: #eee3ff;
+  --species-5: #ffa25e;
+  --species-5-dark: #9d470d;
+  --species-5-accent: #ffe9d6;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Radii */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  /* Elevation and glow */
+  --shadow-panel: 0 24px 60px rgba(2, 5, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-card: 0 10px 30px rgba(2, 5, 18, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-float: 0 18px 44px rgba(2, 5, 18, 0.5);
+  --glow-violet: 0 0 32px rgba(124, 92, 255, 0.35);
+  --glow-cyan: 0 0 28px rgba(76, 216, 255, 0.28);
+  --glow-gold: 0 0 26px rgba(255, 209, 102, 0.32);
+  --glow-danger: 0 0 26px rgba(255, 107, 139, 0.28);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-fast: 140ms ease;
+  --transition-med: 220ms var(--ease-out);
+  --transition-slow: 360ms var(--ease-out);
+
+  /* Stacking order */
+  --z-header: 10;
+  --z-overlay: 100;
 }
