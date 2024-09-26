@@ -169,3 +169,74 @@
   gap: 8px;
   flex: none;
 }
+
+/* Main mission shell */
+.game-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 2px var(--layout-gutter) 18px;
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.55fr) repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(320px, 420px);
+  justify-content: space-between;
+  align-items: start;
+  gap: 18px 24px;
+  width: 100%;
+  max-width: 1020px;
+  margin: 0 auto;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Footer */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 6px var(--layout-gutter) 20px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.site-footer__credit {
+  max-width: 52ch;
+  line-height: 1.5;
+}
+
+.site-footer__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.site-footer__keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
