@@ -1,0 +1,58 @@
+/*
+ * Shared component styling: header controls, HUD cards, species palette,
+ * toolbar, live status ticker and footer details.
+ */
+
+/* Header menu pill buttons */
+.pill-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--text-soft);
+  background: linear-gradient(160deg, rgba(24, 32, 74, 0.72), rgba(10, 14, 38, 0.82));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.pill-button svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--cyan-soft);
+}
+
+.pill-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border-glow);
+  background: linear-gradient(160deg, rgba(36, 48, 104, 0.8), rgba(12, 18, 48, 0.86));
+  box-shadow: 0 12px 26px rgba(2, 5, 18, 0.45), 0 0 18px rgba(76, 216, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.pill-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.pill-button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.pill-button:disabled svg {
+  color: var(--text-muted);
+}
