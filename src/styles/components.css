@@ -508,3 +508,229 @@
     box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.55), 0 0 30px rgba(255, 209, 102, 0.45);
   }
 }
+
+/* Toolbar */
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(14px);
+}
+
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--text-soft);
+  background: rgba(7, 11, 30, 0.62);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.tool-button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.tool-button:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(76, 216, 255, 0.12);
+  border-color: var(--border-glow);
+  box-shadow: 0 8px 18px rgba(2, 5, 18, 0.35);
+  transform: translateY(-1px);
+}
+
+.tool-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.tool-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tool-button.is-active {
+  color: var(--gold);
+  background: rgba(255, 209, 102, 0.1);
+  border-color: rgba(255, 209, 102, 0.6);
+}
+
+/* Live status ticker */
+.status-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 66px;
+  padding: 11px 13px;
+  background: linear-gradient(165deg, rgba(16, 22, 54, 0.84), rgba(8, 12, 32, 0.88));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.status-panel__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--cyan-soft);
+  background: rgba(76, 216, 255, 0.12);
+  border: 1px solid rgba(76, 216, 255, 0.26);
+  border-radius: 11px;
+}
+
+.status-panel__icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.status-line {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.6em;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.site-footer__keys kbd {
+  padding: 0.08em 0.36em;
+  font-size: 0.68rem;
+}
+
+/* Compact component sizing on small screens */
+@media (max-width: 720px) {
+  .hud-card {
+    padding: 9px 12px 10px;
+    border-radius: 18px;
+  }
+
+  .hud-card__value {
+    font-size: 1.25rem;
+  }
+
+  .hud-card__name {
+    font-size: 1.02rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .pill-button {
+    padding: 8px 12px;
+    font-size: 0.82rem;
+  }
+
+  .palette {
+    padding: 12px;
+  }
+
+  .species-button {
+    gap: 7px;
+    min-height: 56px;
+    padding: 7px 8px;
+  }
+
+  .species-button__avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .species-button__avatar .alien {
+    width: 27px;
+    height: 27px;
+  }
+
+  .species-button__name {
+    font-size: 0.86rem;
+  }
+
+  .species-button__preview {
+    min-width: 34px;
+    font-size: 0.76rem;
+  }
+
+  .tool-button {
+    gap: 5px;
+    padding: 7px 5px;
+    font-size: 0.8rem;
+  }
+
+  .tool-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .status-panel {
+    min-height: 62px;
+    padding: 10px 12px;
+  }
+
+  .status-line {
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .hud-card {
+    padding: 8px 10px 9px;
+  }
+
+  .hud-card__value {
+    font-size: 1.15rem;
+  }
+
+  .hud-card__meta {
+    font-size: 0.64rem;
+  }
+
+  .species-grid {
+    gap: 6px;
+  }
+
+  .species-button {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .species-button__avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .species-button__avatar .alien {
+    width: 24px;
+    height: 24px;
+  }
+
+  .species-button__name {
+    font-size: 0.82rem;
+  }
+
+  .species-button__color {
+    font-size: 0.66rem;
+  }
+
+  .tool-button {
+    font-size: 0.76rem;
+  }
+}
