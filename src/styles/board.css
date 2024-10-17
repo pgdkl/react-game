@@ -1,0 +1,183 @@
+/*
+ * Alien field: board panel, grid cells, alien faces, homing domes and
+ * capture / invalid animations.
+ */
+
+.board-section {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  padding: 11px;
+  background: linear-gradient(165deg, rgba(24, 32, 74, 0.82), rgba(9, 13, 34, 0.88));
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  box-shadow: var(--shadow-panel);
+}
+
+.board-section__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 1px 6px 9px;
+}
+
+.board-section__title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.board-section__beam {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 10px 4px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  white-space: nowrap;
+  background: rgba(7, 10, 30, 0.66);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.board-section__beam-orb {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #ffffff 0%,
+    var(--beam-hex, var(--lime)) 46%,
+    var(--beam-dark, #17683a) 100%
+  );
+  box-shadow: 0 0 10px var(--beam-hex, var(--lime));
+}
+
+.board-frame {
+  position: relative;
+  padding: clamp(5px, 1.5%, 10px);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 100% at 14% 0%, rgba(124, 92, 255, 0.3), transparent 56%),
+    radial-gradient(100% 100% at 100% 100%, rgba(76, 216, 255, 0.16), transparent 56%),
+    #080c22;
+  border: 1px solid rgba(140, 170, 255, 0.22);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 0 0 1px rgba(4, 6, 18, 0.6),
+    inset 0 12px 40px rgba(2, 4, 16, 0.65);
+  transition: border-color var(--transition-med), box-shadow var(--transition-med);
+}
+
+/* Subtle inner vignette to focus attention on the swarm. */
+.board-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 34px rgba(2, 4, 16, 0.55);
+}
+
+.board-frame--capture {
+  border-color: rgba(76, 216, 255, 0.6);
+  box-shadow:
+    0 0 0 1px rgba(76, 216, 255, 0.26),
+    0 0 34px rgba(76, 216, 255, 0.22),
+    inset 0 0 36px rgba(76, 216, 255, 0.1);
+}
+
+.board-frame.is-invalid {
+  border-color: rgba(255, 107, 139, 0.75);
+  box-shadow:
+    0 0 0 1px rgba(255, 107, 139, 0.32),
+    0 0 30px rgba(255, 107, 139, 0.24),
+    inset 0 0 26px rgba(255, 107, 139, 0.08);
+}
+
+.board {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 5), minmax(0, 1fr));
+  gap: clamp(3px, 0.6vw, 6px);
+  width: 100%;
+  aspect-ratio: var(--board-aspect, 1 / 1);
+}
+
+/* Individual alien cell */
+.cell {
+  --species-hex: var(--species-0);
+  --species-dark: var(--species-0-dark);
+  --species-accent: var(--species-0-accent);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(150deg, rgba(22, 30, 70, 0.92), rgba(8, 12, 32, 0.96));
+  border: 1px solid rgba(140, 170, 255, 0.1);
+  border-radius: clamp(6px, 14%, 13px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -6px 12px rgba(2, 5, 18, 0.45);
+}
+
+/* Faint species tint keeps colours readable even before rescue. */
+.cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--species-hex) 15%, transparent),
+    transparent 68%
+  );
+}
+
+.alien {
+  display: block;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cell .alien {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  height: 78%;
+  max-width: 76px;
+  max-height: 76px;
+  filter: drop-shadow(0 4px 6px rgba(2, 4, 16, 0.45));
+  transition: transform 240ms var(--ease-out), opacity 240ms ease, width 240ms var(--ease-out), height 240ms var(--ease-out);
+}
+
+.cell:not([data-captured='true']) .alien {
+  animation: alien-bob 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.37s);
+}
+
+@keyframes alien-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5%) rotate(-1.6deg);
+  }
+}
