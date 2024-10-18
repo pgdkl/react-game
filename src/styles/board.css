@@ -181,3 +181,213 @@
     transform: translateY(-5%) rotate(-1.6deg);
   }
 }
+
+/* Rescued cells: tinted, glowing, beneath a glass homing dome */
+.cell[data-captured='true'] {
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--species-hex) 22%, #0c1230),
+      color-mix(in srgb, var(--species-hex) 7%, #070b20)
+    );
+  border-color: color-mix(in srgb, var(--species-hex) 48%, rgba(140, 170, 255, 0.2));
+  box-shadow:
+    inset 0 0 18px color-mix(in srgb, var(--species-hex) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.cell[data-captured='true']::before {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14),
+      transparent 42%,
+      color-mix(in srgb, var(--species-hex) 16%, transparent)
+    );
+  opacity: 0.9;
+}
+
+.cell[data-captured='true'] .alien {
+  width: 68%;
+  height: 68%;
+  filter: drop-shadow(0 3px 5px rgba(2, 4, 16, 0.35)) saturate(0.95);
+}
+
+.cell__dome {
+  position: absolute;
+  inset: 6% 7% 8%;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.3) 0%,
+      rgba(255, 255, 255, 0.06) 34%,
+      color-mix(in srgb, var(--species-hex) 16%, transparent) 100%
+    );
+  border: 1.5px solid color-mix(in srgb, var(--species-hex) 68%, white);
+  border-radius: 48% 48% 34% 34% / 62% 62% 40% 40%;
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--species-hex) 34%, transparent),
+    0 0 14px color-mix(in srgb, var(--species-hex) 28%, transparent);
+}
+
+.cell__dome::before {
+  content: '';
+  position: absolute;
+  top: 11%;
+  left: 18%;
+  width: 27%;
+  height: 14%;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+  filter: blur(1px);
+  transform: rotate(-18deg);
+}
+
+.cell__dock {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: clamp(11px, 21%, 20px);
+  aspect-ratio: 1;
+  color: var(--ink);
+  background: var(--species-hex);
+  border: 1.5px solid color-mix(in srgb, var(--species-hex) 45%, white);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(2, 4, 16, 0.45);
+}
+
+.cell__dock svg {
+  width: 62%;
+  height: 62%;
+}
+
+/* Capture motion for newly rescued cells */
+.cell--new {
+  z-index: 4;
+  animation: cell-pop 480ms var(--ease-pop);
+}
+
+.cell--new .cell__dome {
+  animation: dome-in 480ms var(--ease-pop);
+}
+
+.cell--new .alien {
+  animation: alien-home 480ms var(--ease-pop);
+}
+
+.cell--new::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #ffffff 0%,
+    color-mix(in srgb, var(--species-hex) 70%, white) 35%,
+    transparent 72%
+  );
+  opacity: 0;
+  animation: capture-flash 480ms ease-out;
+}
+
+.board--capture {
+  animation: board-beam 480ms ease-out;
+}
+
+@keyframes cell-pop {
+  0% {
+    transform: scale(0.72);
+    filter: brightness(2.2);
+  }
+  55% {
+    transform: scale(1.08);
+    filter: brightness(1.45);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes dome-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(-22%);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes alien-home {
+  0% {
+    transform: translateY(14%) scale(0.85);
+  }
+  60% {
+    transform: translateY(-4%) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes capture-flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes board-beam {
+  0% {
+    filter: brightness(1.25);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+/* Compact board on phones */
+@media (max-width: 640px) {
+  .board-section {
+    padding: 8px;
+    border-radius: 24px;
+  }
+
+  .board-section__bar {
+    padding: 0 4px 7px;
+  }
+
+  .board-frame {
+    padding: 5px;
+    border-radius: 18px;
+  }
+
+  .board {
+    gap: clamp(2px, 1vw, 5px);
+  }
+
+  .board-section__beam {
+    min-height: 28px;
+    padding: 3px 8px 3px 5px;
+    font-size: 0.7rem;
+  }
+
+  .board-section__beam-orb {
+    width: 16px;
+    height: 16px;
+  }
+}
