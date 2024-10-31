@@ -1,0 +1,15 @@
+/*
+ * Aliens Go Home stylesheet entry point.
+ *
+ * Order matters: tokens define custom properties, base resets the
+ * document, layout arranges the shell, components style controls, board
+ * handles the alien field and overlays covers dialogs and responsive
+ * dialog adjustments.
+ */
+
+@import './tokens.css';
+@import './base.css';
+@import './layout.css';
+@import './components.css';
+@import './board.css';
+@import './overlays.css';
