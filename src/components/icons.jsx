@@ -117,3 +117,136 @@ export function LevelsIcon({ className }) {
 }
 
 export { LogoIcon as Logo };
+
+/**
+ * Curved back arrow used by the Undo tool.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function UndoIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8.5 14.5 4 10l4.5-4.5" />
+      <path d="M4 10h9.5a6 6 0 0 1 6 6v2" />
+    </svg>
+  );
+}
+
+/**
+ * Four-point sparkle used by the Hint tool.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function HintIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinejoin="round"
+    >
+      <path d="M11 3.5 13 8.8l5.3 2-5.3 2-2 5.3-2-5.3-5.3-2 5.3-2 2-5.3Z" />
+      <path d="M18.5 15.5 19.5 18l2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5Z" />
+    </svg>
+  );
+}
+
+/**
+ * Circular arrow used by the Restart and Try Again buttons.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function RestartIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M20 11.5a8 8 0 1 0-2.35 5.65" />
+      <path d="M20 4.5v7h-7" />
+    </svg>
+  );
+}
+
+/**
+ * Solid play triangle for primary start buttons.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function PlayIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="currentColor"
+    >
+      <path d="M8 5.4c0-.8.9-1.3 1.6-.9l10 6.6c.6.4.6 1.4 0 1.8l-10 6.6c-.7.4-1.6-.1-1.6-.9V5.4Z" />
+    </svg>
+  );
+}
+
+/**
+ * Right arrow for advancing to the next level.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function ArrowRightIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4.5 12h14" />
+      <path d="m12.5 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+/**
+ * Lightning bolt representing fuel for the out-of-fuel crest.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function BoltIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="currentColor"
+    >
+      <path d="M13.2 2.2 4.8 13.4c-.3.4 0 1 .5 1h4.9l-1 7c-.1.6.7.9 1.1.4l8.9-11.6c.3-.4 0-1-.5-1h-5.2l.8-6.1c.1-.6-.7-.9-1.1-.4Z" />
+    </svg>
+  );
+}
