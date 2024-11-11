@@ -250,3 +250,72 @@ export function BoltIcon({ className }) {
     </svg>
   );
 }
+
+/**
+ * Check mark used on docked cell badges and the win crest.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function CheckIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m5 12.6 4.6 4.6L19 6.8" />
+    </svg>
+  );
+}
+
+/**
+ * Rounded five-point star for ratings and level selectors.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function StarIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.1"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2.8 14.75 8.38l6.16.9-4.46 4.34 1.05 6.13L12 16.85l-5.5 2.9 1.05-6.13L3.09 9.28l6.16-.9L12 2.8Z" />
+    </svg>
+  );
+}
+
+/**
+ * Little orbiting satellite for the live status ticker.
+ *
+ * @param {{ className?: string }} props Component props.
+ */
+export function SatelliteIcon({ className }) {
+  return (
+    <svg
+      className={className || 'icon'}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+    >
+      <circle cx="12" cy="12" r="3.1" fill="currentColor" stroke="none" />
+      <ellipse cx="12" cy="12" rx="9.2" ry="4.1" transform="rotate(-24 12 12)" />
+      <circle cx="19.2" cy="8.6" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
