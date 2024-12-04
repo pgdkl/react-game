@@ -6,7 +6,8 @@
  * score and the active swarm streak multiplier.
  */
 
-import { progressPercent } from '../utils/format.js';
+import { useScoreBump } from '../hooks/useScoreBump.js';
+import { formatMultiplier, progressPercent } from '../utils/format.js';
 
 /**
  * Renders the HUD from plain engine and progress data.
@@ -20,6 +21,7 @@ import { progressPercent } from '../utils/format.js';
 export function Hud({ game, progress }) {
   const percent = progressPercent(game.capturedCount, game.totalAliens);
   const lowFuel = game.movesLeft <= 3;
+  const bumping = useScoreBump(game.score, Boolean(animations));
 
   return (
     <section className="hud" aria-label="Mission status">
@@ -83,6 +85,39 @@ export function Hud({ game, progress }) {
             style={{ width: `${percent}%` }}
           />
         </div>
+      </article>
+
+      <article className="hud-card hud-card--score">
+        <p className="hud-card__label">Score</p>
+        <p className="hud-card__value">
+          <span
+            className={`hud-card__number${bumping ? ' is-bumping' : ''}`}
+            data-hud="score"
+          >
+            {game.score}
+          </span>
+          <span className="hud-card__unit">pts</span>
+        </p>
+        <p className="hud-card__meta">
+          Best <span className="hud-card__best" data-hud="best">{progress.bestScore}</span>
+        </p>
+      </article>
+
+      <article
+        className="hud-card hud-card--streak"
+        data-active={game.streak > 0 ? 'true' : undefined}
+      >
+        <p className="hud-card__label">Swarm streak</p>
+        <p className="hud-card__value">
+          <span className="hud-card__number" data-hud="streak">
+            {formatMultiplier(game.streak)}
+          </span>
+        </p>
+        <p className="hud-card__meta">
+          {game.streak > 0
+            ? `${game.streak} swarm${game.streak === 1 ? '' : 's'} in a row — keep it going!`
+            : 'Rescue 2+ in a move to multiply points.'}
+        </p>
       </article>
     </section>
   );
