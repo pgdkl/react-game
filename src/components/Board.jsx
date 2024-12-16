@@ -9,7 +9,8 @@
  */
 
 import { SPECIES } from '../game/index.js';
-import { captureCellKey } from '../hooks/useCaptureFlash.js';
+import { captureCellKey, useCaptureFlash } from '../hooks/useCaptureFlash.js';
+import { useInvalidFlash } from '../hooks/useInvalidFlash.js';
 import { beamStyle, speciesStyle } from '../utils/species.js';
 import Alien from './Alien.jsx';
 import { CheckIcon } from './icons.jsx';
@@ -34,7 +35,9 @@ export function buildBoardSummary(game) {
  *   animations?: boolean
  * }} props Engine state plus optional flash and animation flag.
  */
-export function Board({ game }) {
+export function Board({ game, flash = null, animations = false }) {
+  const capture = useCaptureFlash(game, Boolean(animations));
+  const { ref: frameRef, invalid } = useInvalidFlash(flash, Boolean(animations));
   const beam = SPECIES[game.beamColor] || SPECIES[0];
   const summary = buildBoardSummary(game);
   const cells = [];
@@ -45,10 +48,11 @@ export function Board({ game }) {
       const species = SPECIES[color] || SPECIES[0];
       const index = row * game.cols + col;
       const cellKey = captureCellKey(row, col);
+      const isNew = capture.active && capture.cells.has(cellKey);
       cells.push(
         <div
           key={cellKey}
-          className="cell"
+          className={`cell${isNew ? ' cell--new' : ''}`}
           style={speciesStyle(species, { '--i': index % 11 })}
           data-row={row}
           data-col={col}
@@ -82,9 +86,12 @@ export function Board({ game }) {
           </span>
         </p>
       </div>
-      <div className="board-frame">
+      <div
+        className={`board-frame${capture.active ? ' board-frame--capture' : ''}${invalid ? ' is-invalid' : ''}`}
+        ref={frameRef}
+      >
         <div
-          className="board"
+          className={`board${capture.active ? ' board--capture' : ''}`}
           role="img"
           aria-label={summary}
           style={{
