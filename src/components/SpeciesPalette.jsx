@@ -26,7 +26,7 @@ import { useGameContext } from './GameContext.js';
  *   animations?: boolean
  * }} props Engine state and interface flags.
  */
-export function SpeciesPalette({ game, overlay = null, started = false }) {
+export function SpeciesPalette({ game, overlay = null, started = false, hint = null }) {
   const { controller } = useGameContext();
   const locked = overlay !== null || !started || game.status !== 'playing';
   const buttons = [];
@@ -36,10 +36,14 @@ export function SpeciesPalette({ game, overlay = null, started = false }) {
     const preview = previewMove(game, i);
     const count = preview.count;
     const isBeam = i === game.beamColor;
+    const isHint = Boolean(hint && hint.color === i);
     const disabled = locked || isBeam || count === 0;
     const classes = ['species-button'];
     if (isBeam) {
       classes.push('is-beam');
+    }
+    if (isHint) {
+      classes.push('is-hint');
     }
     const plural = count === 1 ? '' : 's';
     const label = `Beam ${species.name}, ${species.colorName}: would rescue ${count} alien${plural}`;
@@ -50,6 +54,7 @@ export function SpeciesPalette({ game, overlay = null, started = false }) {
         className={classes.join(' ')}
         style={speciesStyle(species)}
         data-species={i}
+        data-hint={isHint ? 'true' : undefined}
         aria-label={label}
         aria-keyshortcuts={String(i + 1)}
         disabled={disabled}
@@ -70,6 +75,9 @@ export function SpeciesPalette({ game, overlay = null, started = false }) {
           </span>
         </span>
         <span className="species-button__preview" data-preview={i}>+{count}</span>
+        {isHint ? (
+          <span className="species-button__hint-tag" aria-hidden="true">Hint</span>
+        ) : null}
       </button>,
     );
   }
