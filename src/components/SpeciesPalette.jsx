@@ -10,6 +10,7 @@
  */
 
 import { SPECIES, previewMove } from '../game/index.js';
+import { useInvalidFlash } from '../hooks/useInvalidFlash.js';
 import { speciesStyle } from '../utils/species.js';
 import Alien from './Alien.jsx';
 import { useGameContext } from './GameContext.js';
@@ -26,8 +27,16 @@ import { useGameContext } from './GameContext.js';
  *   animations?: boolean
  * }} props Engine state and interface flags.
  */
-export function SpeciesPalette({ game, overlay = null, started = false, hint = null }) {
+export function SpeciesPalette({
+  game,
+  overlay = null,
+  started = false,
+  hint = null,
+  flash = null,
+  animations = false,
+}) {
   const { controller } = useGameContext();
+  const { ref: panelRef, invalid } = useInvalidFlash(flash, Boolean(animations));
   const locked = overlay !== null || !started || game.status !== 'playing';
   const buttons = [];
 
@@ -83,7 +92,11 @@ export function SpeciesPalette({ game, overlay = null, started = false, hint = n
   }
 
   return (
-    <section className="panel palette" aria-label="Charge the homing beam">
+    <section
+      ref={panelRef}
+      className={`panel palette${invalid ? ' is-invalid' : ''}`}
+      aria-label="Charge the homing beam"
+    >
       <div className="panel-heading">
         <h2 className="panel-heading__title">Charge the homing beam</h2>
         <p className="panel-heading__hint">Pick a species touching your rescued territory.</p>
