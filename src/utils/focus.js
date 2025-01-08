@@ -15,6 +15,41 @@ export const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+/** Last focused control outside any overlay, used to restore dialog focus. */
+let rememberedFocusTarget = null;
+
+/**
+ * Records a control outside overlays as the preferred focus target to
+ * restore after a dismissible dialog closes.
+ *
+ * @param {HTMLElement | null | undefined} target Trigger element.
+ */
+export function rememberFocusTarget(target) {
+  if (!target || typeof target !== 'object' || typeof target.focus !== 'function') {
+    return;
+  }
+  if (typeof target.closest === 'function' && target.closest('[data-overlay]')) {
+    return;
+  }
+  rememberedFocusTarget = target;
+}
+
+/**
+ * Returns the last remembered focus target, if any.
+ *
+ * @returns {HTMLElement | null} Remembered trigger element.
+ */
+export function getRememberedFocusTarget() {
+  return rememberedFocusTarget;
+}
+
+/**
+ * Clears the remembered focus target.
+ */
+export function clearRememberedFocusTarget() {
+  rememberedFocusTarget = null;
+}
+
 /**
  * Attempts to focus an element, ignoring disconnected or disabled nodes.
  *

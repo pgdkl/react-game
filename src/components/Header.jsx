@@ -7,6 +7,7 @@
  * start, win or lose screens.
  */
 
+import { rememberFocusTarget } from '../utils/focus.js';
 import { useGameContext } from './GameContext.js';
 import { HelpIcon, LevelsIcon, LogoIcon } from './icons.jsx';
 
@@ -23,13 +24,15 @@ export function Header({ started, status, overlay }) {
   const { controller } = useGameContext();
   const menuEnabled = Boolean(controller) && Boolean(started) && status === 'playing' && overlay === null;
 
-  const handleHelp = () => {
+  const handleHelp = (event) => {
+    rememberFocusTarget(event.currentTarget);
     if (controller) {
       controller.openHelp();
     }
   };
 
-  const handleLevels = () => {
+  const handleLevels = (event) => {
+    rememberFocusTarget(event.currentTarget);
     if (controller) {
       controller.openLevels();
     }
