@@ -87,6 +87,45 @@ export function HelpOverlay() {
         </ul>
       </section>
 
+      <section className="help-section" aria-labelledby="help-scoring-title">
+        <h3 id="help-scoring-title" className="help-section__title">Scoring &amp; stars</h3>
+        <ul className="score-notes">
+          <li>
+            <strong>Rescue points:</strong> 10 points per alien plus 5 bonus points for every extra alien in the same move.
+          </li>
+          <li>
+            <strong>Swarm streak:</strong> rescue 2 or more in a move to multiply its points — ×2, ×3, ×4, then ×5 for consecutive swarms. A single rescue resets the streak.
+          </li>
+          <li>
+            <strong>Fuel bonus:</strong> every unused fuel unit adds 25 points once all aliens are safely home.
+          </li>
+          <li>
+            <strong>Stars:</strong> finish with 35% of your fuel for 3 stars, 15% for 2 stars, or any win for 1 star.
+          </li>
+        </ul>
+      </section>
+
+      <section className="help-section" aria-labelledby="help-controls-title">
+        <h3 id="help-controls-title" className="help-section__title">Controls</h3>
+        <ul className="key-list" aria-label="Keyboard controls">
+          <li>
+            <span className="key-list__keys"><kbd>1</kbd>–<kbd>6</kbd></span> Charge species
+          </li>
+          <li>
+            <span className="key-list__keys"><kbd>U</kbd></span> Undo
+          </li>
+          <li>
+            <span className="key-list__keys"><kbd>H</kbd></span> Hint
+          </li>
+          <li>
+            <span className="key-list__keys"><kbd>R</kbd></span> Restart
+          </li>
+          <li>
+            <span className="key-list__keys"><kbd>Esc</kbd></span> Close dialogs
+          </li>
+        </ul>
+      </section>
+
       <div className="modal__actions modal__actions--end">
         <button
           type="button"
