@@ -14,16 +14,31 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import App from './components/App.jsx';
 import {
+  SPECIES,
   createGame,
+  getHint,
   loadProgress,
   nextLevel as engineNextLevel,
   normalizeLevel,
+  previewMove,
   restartLevel as engineRestartLevel,
+  undoMove,
 } from './game/index.js';
 import { createAppStore } from './store/index.js';
 import { gameReplaced } from './store/gameSlice.js';
-import { announcementSet, startedSet, uiResetForGame } from './store/uiSlice.js';
+import {
+  announcementSet,
+  flashSet,
+  helpOpened,
+  hintCleared,
+  hintSet,
+  levelsOpened,
+  overlayClosed,
+  startedSet,
+  uiResetForGame,
+} from './store/uiSlice.js';
 import { selectOverlay } from './store/selectors.js';
+import { attemptColor, nextFlashNonce } from './store/thunks.js';
 import { missionIntroMessage } from './utils/format.js';
 import { computeOverlay } from './utils/overlay.js';
 import './styles/index.css';
@@ -146,6 +161,7 @@ export function startGame(root, options = {}) {
     if (!store.getState().ui.started) {
       store.dispatch(startedSet(true));
     }
+    store.dispatch(hintCleared());
     store.dispatch(announcementSet(missionIntroMessage(getEngineState())));
     return getEngineState();
   }
@@ -184,6 +200,116 @@ export function startGame(root, options = {}) {
     return getEngineState();
   }
 
+  function flashInvalid(reason, message, species = null) {
+    store.dispatch(flashSet({
+      kind: 'invalid',
+      species,
+      reason,
+      nonce: nextFlashNonce(),
+    }));
+    announce(message);
+  }
+
+  function undo() {
+    if (destroyed) {
+      return { undone: false, reason: 'destroyed' };
+    }
+    const state = store.getState();
+    const game = state.game;
+    const overlay = selectOverlay(state);
+    if (!game || !state.ui.started || overlay !== null || game.status !== 'playing') {
+      const reason = !game || game.status !== 'playing' ? 'not-playing' : 'locked';
+      flashInvalid(reason, 'Moves are locked right now.');
+      return { undone: false, reason };
+    }
+    const result = undoMove(game);
+    if (!result.undone) {
+      const reason = result.reason || 'no-history';
+      if (reason === 'not-playing') {
+        flashInvalid(reason, 'Moves are locked right now.');
+      } else {
+        flashInvalid(reason, 'Nothing to undo yet.');
+      }
+      return { undone: false, reason };
+    }
+    const next = result.state;
+    store.dispatch(gameReplaced(next));
+    store.dispatch(hintCleared());
+    store.dispatch(flashSet({ kind: 'undo', nonce: nextFlashNonce() }));
+    announce(`Undid the last move. Fuel ${next.movesLeft} left. Score ${next.score}.`);
+    return { undone: true };
+  }
+
+  function selectColor(color) {
+    if (destroyed) {
+      return { moved: false, reason: 'destroyed' };
+    }
+    const result = store.dispatch(attemptColor(color));
+    return result && typeof result === 'object' ? result : { moved: false };
+  }
+
+  function showHint() {
+    if (destroyed) {
+      return null;
+    }
+    const state = store.getState();
+    const game = state.game;
+    const overlay = selectOverlay(state);
+    if (!game || !state.ui.started || overlay !== null || game.status !== 'playing') {
+      return null;
+    }
+    const hint = getHint(game);
+    if (!hint || !Number.isInteger(hint.color) || hint.color < 0 || hint.color >= game.speciesCount) {
+      announce('No hint available right now.');
+      return null;
+    }
+    const preview = previewMove(game, hint.color);
+    const count = preview.count;
+    const species = SPECIES[hint.color] || SPECIES[0];
+    const message = hint.feasible
+      ? `Hint: charge the beam to ${species.name} to rescue ${count} aliens.`
+      : `No guaranteed win with ${game.movesLeft} fuel left. Try ${species.name} to rescue ${count} aliens.`;
+    store.dispatch(hintSet(hint));
+    announce(message);
+    return hint;
+  }
+
+  function canOpenDialog() {
+    const state = store.getState();
+    return Boolean(state.game)
+      && state.ui.started
+      && selectOverlay(state) === null
+      && state.game.status === 'playing';
+  }
+
+  function openHelp() {
+    if (destroyed || !canOpenDialog()) {
+      return false;
+    }
+    store.dispatch(helpOpened());
+    return true;
+  }
+
+  function openLevels() {
+    if (destroyed || !canOpenDialog()) {
+      return false;
+    }
+    store.dispatch(levelsOpened());
+    return true;
+  }
+
+  function closeOverlay() {
+    if (destroyed) {
+      return false;
+    }
+    const ui = store.getState().ui;
+    if (!ui.helpOpen && !ui.levelsOpen) {
+      return false;
+    }
+    store.dispatch(overlayClosed());
+    return true;
+  }
+
   function destroy() {
     if (destroyed) {
       return;
@@ -220,6 +346,12 @@ export function startGame(root, options = {}) {
     startLevel,
     restartLevel,
     nextLevel,
+    undo,
+    selectColor,
+    showHint,
+    openHelp,
+    openLevels,
+    closeOverlay,
     destroy,
   };
 
