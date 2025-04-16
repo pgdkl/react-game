@@ -17,15 +17,19 @@ import {
   SPECIES,
   createGame,
   getHint,
+  getStars,
   loadProgress,
   nextLevel as engineNextLevel,
   normalizeLevel,
   previewMove,
+  recordBestScore,
+  recordResult,
   restartLevel as engineRestartLevel,
   undoMove,
 } from './game/index.js';
 import { createAppStore } from './store/index.js';
 import { gameReplaced } from './store/gameSlice.js';
+import { progressSynced } from './store/progressSlice.js';
 import {
   announcementSet,
   flashSet,
@@ -86,6 +90,39 @@ function validateGameState(gameState) {
 }
 
 /**
+ * Checks whether two progress records contain identical values.
+ *
+ * @param {object | null | undefined} a First progress record.
+ * @param {object | null | undefined} b Second progress record.
+ * @returns {boolean} True when every tracked field matches.
+ */
+function sameProgress(a, b) {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  if (
+    a.bestScore !== b.bestScore
+    || a.highestLevel !== b.highestLevel
+    || a.lastPlayedLevel !== b.lastPlayedLevel
+    || a.gamesWon !== b.gamesWon
+    || a.totalAliensRescued !== b.totalAliensRescued
+  ) {
+    return false;
+  }
+  const aStars = a.starsByLevel || {};
+  const bStars = b.starsByLevel || {};
+  const aKeys = Object.keys(aStars);
+  const bKeys = Object.keys(bStars);
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+  return aKeys.every((key) => aStars[key] === bStars[key]);
+}
+
+/**
  * Starts the Aliens Go Home interface inside a DOM root.
  *
  * @param {Element} root Container element (must support `appendChild`).
@@ -127,6 +164,10 @@ export function startGame(root, options = {}) {
 
   let destroyed = false;
   let reactRoot = null;
+  let unsubscribe = null;
+  let pendingRecord = true;
+  let lastBestSaved = progress.bestScore;
+  let syncing = false;
 
   function getEngineState() {
     return store.getState().game;
@@ -154,6 +195,55 @@ export function startGame(root, options = {}) {
     store.dispatch(announcementSet(message));
   }
 
+  /**
+   * Keeps persisted progress in sync with the store.
+   *
+   * - Any score above the stored best is saved live through
+   *   `recordBestScore` without re-saving the same value.
+   * - A finished mission is recorded exactly once per fresh game via
+   *   `recordResult`, guarded by `pendingRecord`.
+   */
+  function syncPersistence() {
+    if (syncing || destroyed) {
+      return;
+    }
+    syncing = true;
+    try {
+      const state = store.getState();
+      const engine = state.game;
+      if (!engine) {
+        return;
+      }
+      if (
+        Number.isFinite(engine.score)
+        && engine.score > state.progress.bestScore
+        && engine.score > lastBestSaved
+      ) {
+        lastBestSaved = engine.score;
+        const updatedBest = recordBestScore(storage, engine.score);
+        if (!sameProgress(updatedBest, store.getState().progress)) {
+          store.dispatch(progressSynced(updatedBest));
+        }
+      }
+      if (pendingRecord && (engine.status === 'won' || engine.status === 'lost')) {
+        pendingRecord = false;
+        const saved = recordResult(storage, {
+          level: engine.level,
+          score: engine.score,
+          won: engine.status === 'won',
+          stars: getStars(engine),
+          aliensRescued: engine.stats && Number.isFinite(engine.stats.aliens) ? engine.stats.aliens : 0,
+        });
+        lastBestSaved = Math.max(lastBestSaved, saved.bestScore);
+        if (!sameProgress(saved, store.getState().progress)) {
+          store.dispatch(progressSynced(saved));
+        }
+      }
+    } finally {
+      syncing = false;
+    }
+  }
+
   function start() {
     if (destroyed) {
       return getEngineState();
@@ -172,6 +262,7 @@ export function startGame(root, options = {}) {
     }
     const levelOpts = levelOptions && typeof levelOptions === 'object' ? levelOptions : {};
     const next = createGame({ level: normalizeLevel(level), seed: levelOpts.seed });
+    pendingRecord = true;
     store.dispatch(gameReplaced(next));
     store.dispatch(uiResetForGame({ started: true }));
     announce(missionIntroMessage(next));
@@ -183,6 +274,7 @@ export function startGame(root, options = {}) {
       return getEngineState();
     }
     const next = engineRestartLevel(getEngineState());
+    pendingRecord = true;
     store.dispatch(gameReplaced(next));
     store.dispatch(uiResetForGame({ started: true }));
     announce(missionIntroMessage(next));
@@ -194,6 +286,7 @@ export function startGame(root, options = {}) {
       return getEngineState();
     }
     const next = engineNextLevel(getEngineState());
+    pendingRecord = true;
     store.dispatch(gameReplaced(next));
     store.dispatch(uiResetForGame({ started: true }));
     announce(missionIntroMessage(next));
@@ -315,6 +408,14 @@ export function startGame(root, options = {}) {
       return;
     }
     destroyed = true;
+    if (typeof unsubscribe === 'function') {
+      try {
+        unsubscribe();
+      } catch {
+        // Subscriptions may already be torn down with the store.
+      }
+      unsubscribe = null;
+    }
     if (reactRoot) {
       try {
         reactRoot.unmount();
@@ -354,6 +455,9 @@ export function startGame(root, options = {}) {
     closeOverlay,
     destroy,
   };
+
+  unsubscribe = store.subscribe(syncPersistence);
+  syncPersistence();
 
   root.textContent = '';
   reactRoot = createRoot(root);
