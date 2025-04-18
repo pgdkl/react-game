@@ -18,7 +18,7 @@ import { formatMultiplier, progressPercent } from '../utils/format.js';
  *   animations?: boolean
  * }} props Engine state, persisted progress and animation flag.
  */
-export function Hud({ game, progress }) {
+export function Hud({ game, progress, animations = false }) {
   const percent = progressPercent(game.capturedCount, game.totalAliens);
   const lowFuel = game.movesLeft <= 3;
   const bumping = useScoreBump(game.score, Boolean(animations));
