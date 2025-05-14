@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createGameFromConfig } from '../../src/game/index.js';
 import {
+  callController,
   createMemoryStorage,
   mount,
   mountPlaying,
@@ -125,5 +126,132 @@ describe('gameplay via the species palette', () => {
     expect(readStoredProgress(storage).bestScore).toBe(1000);
     expect(container.querySelector('[data-hud="best"]').textContent).toBe('1000');
     expect(container.querySelector('[data-hud="score"]').textContent).toBe('110');
+  });
+});
+
+describe('locked controls and rejected moves', () => {
+  it('ignores clicks on disabled species buttons without flashing or moving', () => {
+    const { container, controller } = mountPlaying();
+    const zog = container.querySelector('.species-button[data-species="0"]');
+    expect(zog).toBeDisabled();
+    fireEvent.click(zog);
+    expect(controller.getEngineState().movesLeft).toBe(6);
+    expect(controller.getEngineState().capturedCount).toBe(3);
+    expect(controller.getUiState().flash).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/Pick a species to charge the homing beam/);
+  });
+
+  it('returns moved true from controller.selectColor for a valid charge', () => {
+    const { controller } = mountPlaying();
+    const result = callController(() => controller.selectColor(1));
+    expect(result).toEqual({ moved: true });
+    expect(controller.getEngineState().capturedCount).toBe(7);
+  });
+
+  it('rejects the current beam colour with a helpful announcement and no fuel spent', () => {
+    const { controller } = mountPlaying();
+    const before = controller.getEngineState();
+    const result = callController(() => controller.selectColor(0));
+    expect(result).toEqual({ moved: false, reason: 'same-color' });
+    const ui = controller.getUiState();
+    expect(ui.flash).toMatchObject({ kind: 'invalid', reason: 'same-color', species: 0 });
+    expect(typeof ui.flash.nonce).toBe('number');
+    expect(ui.announcement).toBe('The beam is already Zog.');
+    expect(controller.getEngineState()).toBe(before);
+    expect(screen.getByRole('status')).toHaveTextContent('The beam is already Zog.');
+  });
+
+  it('rejects species that cannot reach the homing field with a no-capture message', () => {
+    const state = createGameFromConfig(
+      {
+        board: ['011', '121', '111'],
+        moves: 4,
+        speciesCount: 3,
+        name: 'Locked Core',
+        tagline: 'Trap test',
+      },
+      { level: 1 },
+    );
+    const { container, controller } = mount({ gameState: state, animations: false });
+    expect(container.querySelector('[data-preview="2"]').textContent).toBe('+0');
+    expect(container.querySelector('.species-button[data-species="2"]')).toBeDisabled();
+    const before = controller.getEngineState();
+    const result = callController(() => controller.selectColor(2));
+    expect(result).toEqual({ moved: false, reason: 'no-capture' });
+    expect(controller.getUiState().flash).toMatchObject({
+      kind: 'invalid',
+      reason: 'no-capture',
+      species: 2,
+    });
+    expect(controller.getUiState().announcement).toBe("Zap can't reach the homing field yet.");
+    expect(controller.getEngineState()).toBe(before);
+    expect(controller.getEngineState().movesLeft).toBe(4);
+  });
+
+  it('rejects invalid colour ids with incrementing flash nonces', () => {
+    const { controller } = mountPlaying();
+    const before = controller.getEngineState();
+    expect(callController(() => controller.selectColor(9))).toEqual({
+      moved: false,
+      reason: 'invalid-color',
+    });
+    const firstFlash = controller.getUiState().flash;
+    expect(firstFlash).toMatchObject({ kind: 'invalid', reason: 'invalid-color', species: null });
+    expect(controller.getUiState().announcement).toBe("That beam can't be charged right now.");
+    expect(callController(() => controller.selectColor(1.5))).toEqual({
+      moved: false,
+      reason: 'invalid-color',
+    });
+    const secondFlash = controller.getUiState().flash;
+    expect(secondFlash.nonce).toBeGreaterThan(firstFlash.nonce);
+    expect(controller.getEngineState()).toBe(before);
+  });
+
+  it('locks palette, tools and controller moves while a dialog overlay is open', async () => {
+    const user = userEvent.setup();
+    const { container, controller } = mountPlaying();
+    await user.click(screen.getByRole('button', { name: 'How to play' }));
+    expect(container.querySelector('[data-overlay="help"]')).not.toBeNull();
+    container.querySelectorAll('.species-button').forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+    container.querySelectorAll('.tool-button').forEach((button) => {
+      expect(button).toBeDisabled();
+    });
+    expect(screen.getByRole('button', { name: 'How to play' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Levels' })).toBeDisabled();
+
+    const before = controller.getEngineState();
+    expect(callController(() => controller.selectColor(1))).toEqual({ moved: false, reason: 'locked' });
+    expect(controller.getUiState().announcement).toBe('Moves are locked right now.');
+    expect(controller.getUiState().flash).toMatchObject({ kind: 'invalid', reason: 'locked' });
+    expect(callController(() => controller.undo())).toEqual({ undone: false, reason: 'locked' });
+    expect(callController(() => controller.showHint())).toBeNull();
+    expect(callController(() => controller.openLevels())).toBe(false);
+    expect(controller.getEngineState()).toBe(before);
+
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(container.querySelector('[data-overlay]')).toBeNull();
+    expect(controller.getEngineState().movesLeft).toBe(6);
+    await user.click(screen.getByRole('button', { name: 'Beam Blip, Sky: would rescue 4 aliens' }));
+    expect(controller.getEngineState().capturedCount).toBe(7);
+    expect(controller.getEngineState().movesLeft).toBe(5);
+    expect(container.querySelector('.tool-button[data-action="undo"]')).toBeEnabled();
+    expect(container.querySelector('.tool-button[data-action="restart"]')).toBeEnabled();
+  });
+
+  it('locks every controller action before the mission starts', () => {
+    const { container, controller } = mount();
+    const before = controller.getEngineState();
+    expect(callController(() => controller.selectColor(1))).toEqual({ moved: false, reason: 'locked' });
+    expect(controller.getUiState().announcement).toBe('Moves are locked right now.');
+    expect(controller.getUiState().flash).toMatchObject({ kind: 'invalid', reason: 'locked' });
+    expect(callController(() => controller.undo())).toEqual({ undone: false, reason: 'locked' });
+    expect(callController(() => controller.showHint())).toBeNull();
+    expect(callController(() => controller.openHelp())).toBe(false);
+    expect(callController(() => controller.openLevels())).toBe(false);
+    expect(callController(() => controller.closeOverlay())).toBe(false);
+    expect(controller.getEngineState()).toBe(before);
+    expect(container.querySelector('[data-overlay="start"]')).not.toBeNull();
   });
 });
