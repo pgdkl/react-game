@@ -117,7 +117,11 @@ export function LevelsOverlay({ progress, game }) {
                   <span className="level-button__name">{entry.name}</span>
                   <span className="level-button__meta">{meta}</span>
                 </span>
-                <StarRating stars={entry.stars} className="level-stars" />
+                <StarRating
+                  stars={entry.stars}
+                  className="level-stars"
+                  label={`${normalizeStars(entry.stars)} of 3 stars`}
+                />
               </button>
             </li>
           );
