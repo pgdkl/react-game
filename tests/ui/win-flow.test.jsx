@@ -144,3 +144,114 @@ describe('win overlay and result recording', () => {
     expect(readStoredProgress(storage).starsByLevel).toEqual({ 1: 1 });
   });
 });
+
+describe('win actions and repeated wins', () => {
+  it('Next Level starts the following mission fresh and keeps recorded progress', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    const { container, controller } = mount({
+      gameState: createNearWinState(),
+      animations: false,
+      storage,
+    });
+    await user.click(screen.getByRole('button', { name: 'Beam Blip, Sky: would rescue 3 aliens' }));
+    await user.click(screen.getByRole('button', { name: 'Next Level' }));
+
+    const next = controller.getEngineState();
+    expect(next.level).toBe(2);
+    expect(next.levelName).toBe('Moonbeam');
+    expect(next.status).toBe('playing');
+    expect(next.score).toBe(0);
+    expect(next.movesLeft).toBe(7);
+    expect(next.history).toHaveLength(0);
+    expect(container.querySelector('[data-overlay]')).toBeNull();
+    expect(controller.getUiState().overlay).toBeNull();
+    expect(container.querySelector('[data-hud="level"]').textContent).toBe('2');
+    expect(container.querySelector('[data-hud="level-name"]').textContent).toBe('Moonbeam');
+    expect(container.querySelector('[data-hud="score"]').textContent).toBe('0');
+    expect(container.querySelector('[data-hud="best"]').textContent).toBe('105');
+    expect(screen.getByRole('status').textContent).toMatch(/^Mission 2: Moonbeam\./);
+    expect(document.activeElement.classList.contains('species-button')).toBe(true);
+    expect(document.activeElement.disabled).toBe(false);
+    const stored = readStoredProgress(storage);
+    expect(stored).toMatchObject({
+      gamesWon: 1,
+      highestLevel: 2,
+      lastPlayedLevel: 2,
+      totalAliensRescued: 3,
+      bestScore: 105,
+    });
+  });
+
+  it('Replay Level restarts the mission fresh while preserving win progress', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    const { container, controller } = mount({
+      gameState: createNearWinState(),
+      animations: false,
+      storage,
+    });
+    await user.click(screen.getByRole('button', { name: 'Beam Blip, Sky: would rescue 3 aliens' }));
+    expect(screen.getByRole('dialog', { name: 'All aliens home!' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Replay Level' }));
+
+    const fresh = controller.getEngineState();
+    expect(fresh.level).toBe(1);
+    expect(fresh.levelName).toBe('First Contact');
+    expect(fresh.status).toBe('playing');
+    expect(fresh.score).toBe(0);
+    expect(fresh.movesLeft).toBe(6);
+    expect(fresh.capturedCount).toBe(3);
+    expect(container.querySelector('[data-overlay]')).toBeNull();
+    expect(controller.getUiState().overlay).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/^Mission 1: First Contact\./);
+    expect(document.activeElement.classList.contains('species-button')).toBe(true);
+    const stored = readStoredProgress(storage);
+    expect(stored).toMatchObject({
+      gamesWon: 1,
+      highestLevel: 2,
+      totalAliensRescued: 3,
+      bestScore: 105,
+    });
+    expect(stored.starsByLevel).toEqual({ 1: 3 });
+  });
+
+  it('records a second win separately, accumulating totals and unlocking the next level', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    const { container, controller } = mount({
+      gameState: createNearWinState(),
+      animations: false,
+      storage,
+    });
+    await user.click(screen.getByRole('button', { name: 'Beam Blip, Sky: would rescue 3 aliens' }));
+    await user.click(screen.getByRole('button', { name: 'Next Level' }));
+
+    let guard = 0;
+    while (controller.getEngineState().status === 'playing' && guard < 20) {
+      const hint = callController(() => controller.showHint());
+      expect(hint).not.toBeNull();
+      expect(hint.feasible).toBe(true);
+      const result = callController(() => controller.selectColor(hint.color));
+      expect(result).toEqual({ moved: true });
+      guard += 1;
+    }
+    expect(guard).toBe(4);
+    expect(controller.getEngineState().status).toBe('won');
+    expect(container.querySelector('[data-overlay="win"]')).not.toBeNull();
+    expect(container.querySelector('[data-stat="win-score"]').textContent).toBe('1730');
+    expect(container.querySelector('[data-stat="win-bonus"]').textContent).toBe('75');
+    expect(container.querySelector('[data-stat="win-captured"]').textContent).toBe('36/36');
+    expect(screen.getByRole('img', { name: '3 out of 3 stars' })).toBeInTheDocument();
+
+    const stored = readStoredProgress(storage);
+    expect(stored.gamesWon).toBe(2);
+    expect(stored.highestLevel).toBe(3);
+    expect(stored.lastPlayedLevel).toBe(3);
+    expect(stored.totalAliensRescued).toBe(37);
+    expect(stored.bestScore).toBe(1730);
+    expect(stored.starsByLevel).toEqual({ 1: 3, 2: 3 });
+    expect(controller.getProgress()).toEqual(stored);
+    expect(controller.getUiState().overlay).toBe('win');
+  });
+});
