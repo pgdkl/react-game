@@ -133,7 +133,9 @@ export function createNearLossState() {
  * @param {object} [options] `startGame` options; `storage` defaults to memory storage.
  */
 export function mount(options = {}) {
-  const { storage = createMemoryStorage(), ...rest } = options;
+  const hasStorage = Object.prototype.hasOwnProperty.call(options, 'storage');
+  const storage = hasStorage ? options.storage : createMemoryStorage();
+  const { storage: _ignoredStorage, ...rest } = options;
   const container = document.createElement('div');
   document.body.appendChild(container);
   let controller = null;
