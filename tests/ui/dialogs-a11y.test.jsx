@@ -106,3 +106,88 @@ describe('help dialog accessibility', () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
 });
+
+describe('focus trapping and landmark semantics', () => {
+  it('cycles Tab and Shift+Tab between the two actions on the start dialog', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    writeStoredProgress(storage, { highestLevel: 2 });
+    mount({ storage, animations: false });
+    const play = screen.getByRole('button', { name: 'Continue Level 2' });
+    const levelOne = screen.getByRole('button', { name: 'Start from Level 1' });
+    expect(document.activeElement).toBe(play);
+    await user.tab();
+    expect(document.activeElement).toBe(levelOne);
+    await user.tab();
+    expect(document.activeElement).toBe(play);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(levelOne);
+    await user.tab();
+    expect(document.activeElement).toBe(play);
+  });
+
+  it('traps focus inside the levels dialog and wraps past the Close button', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    writeStoredProgress(storage, { highestLevel: 3 });
+    const { container } = mount({ storage, animations: false });
+    await user.click(screen.getByRole('button', { name: 'Continue Level 3' }));
+    await user.click(screen.getByRole('button', { name: 'Levels' }));
+    const dialog = screen.getByRole('dialog', { name: 'Choose a level' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAttribute('aria-labelledby', 'levels-title');
+    const firstLevel = container.querySelector('[data-level="1"]');
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(document.activeElement).toBe(firstLevel);
+
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(close);
+    await user.tab();
+    expect(document.activeElement).toBe(firstLevel);
+    for (let i = 0; i < 3; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    expect(screen.getByRole('button', { name: 'Close' })).toBe(document.activeElement);
+    await user.tab();
+    expect(document.activeElement).toBe(firstLevel);
+  });
+
+  it('clicking the levels backdrop closes the dialog and restores trigger focus', async () => {
+    const user = userEvent.setup();
+    const storage = createMemoryStorage();
+    writeStoredProgress(storage, { highestLevel: 2 });
+    const { container } = mount({ storage, animations: false });
+    await user.click(screen.getByRole('button', { name: 'Continue Level 2' }));
+    const trigger = screen.getByRole('button', { name: 'Levels' });
+    await user.click(trigger);
+    const overlay = container.querySelector('[data-overlay="levels"]');
+    expect(overlay).not.toBeNull();
+    await user.click(overlay);
+    expect(container.querySelector('[data-overlay]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger).toBeEnabled();
+  });
+
+  it('exposes labelled landmarks, toolbar shortcuts and visible button names', () => {
+    const { container } = mountPlaying();
+    expect(screen.getByRole('region', { name: 'Mission status' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Alien field' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Charge the homing beam' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Game tools' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Game menu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How to play' })).toHaveTextContent('How to play');
+    expect(screen.getByRole('button', { name: 'Levels' })).toHaveTextContent('Levels');
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const hint = screen.getByRole('button', { name: 'Hint' });
+    const restart = screen.getByRole('button', { name: 'Restart' });
+    expect(undo).toHaveAttribute('aria-keyshortcuts', 'U');
+    expect(hint).toHaveAttribute('aria-keyshortcuts', 'H');
+    expect(restart).toHaveAttribute('aria-keyshortcuts', 'R');
+    expect(undo).toHaveTextContent('Undo');
+    expect(hint).toHaveTextContent('Hint');
+    expect(restart).toHaveTextContent('Restart');
+    expect(container.querySelector('#game-status')).toBeVisible();
+    expect(document.querySelectorAll('[data-overlay]')).toHaveLength(0);
+  });
+});
