@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SPECIES } from '../../src/game/index.js';
+import { act, fireEvent } from '@testing-library/react';
+import { createGame, SPECIES } from '../../src/game/index.js';
+import { buildBoardSummary } from '../../src/components/Board.jsx';
+import {
+  callController,
+  createMemoryStorage,
+  mount,
+  mountPlaying,
+} from './helpers.jsx';
 import {
   OVERLAY,
   computeOverlay,
@@ -237,5 +245,134 @@ describe('pure UI helpers', () => {
     } finally {
       container.remove();
     }
+  });
+});
+
+describe('animation data attributes and timers', () => {
+  it('marks the app root with data-animations on or off and keeps overlays separate', () => {
+    const on = mount();
+    expect(on.container.querySelector('.app')).toHaveAttribute('data-animations', 'on');
+    expect(on.container.querySelector('.app')).not.toHaveAttribute('data-overlay');
+    expect(on.container.querySelector('[data-overlay="start"]')).not.toBeNull();
+    on.cleanup();
+
+    const off = mount({ animations: false });
+    expect(off.container.querySelector('.app')).toHaveAttribute('data-animations', 'off');
+    expect(off.container.querySelector('[data-overlay="start"]')).not.toBeNull();
+  });
+
+  it('adds cell--new and board capture classes after a move, then cleans them up on a timer', () => {
+    vi.useFakeTimers();
+    try {
+      const entry = mount({
+        gameState: createGame({ level: 1 }),
+        animations: true,
+        storage: createMemoryStorage(),
+      });
+      const blip = entry.container.querySelector('.species-button[data-species="1"]');
+      fireEvent.click(blip);
+
+      const fresh = entry.container.querySelectorAll('.cell--new');
+      expect(fresh).toHaveLength(4);
+      fresh.forEach((cell) => expect(cell).toHaveAttribute('data-captured', 'true'));
+      expect(entry.container.querySelector('.board-frame')).toHaveClass('board-frame--capture');
+      expect(entry.container.querySelector('.board')).toHaveClass('board--capture');
+      expect(entry.container.querySelector('.hud-card--score .hud-card__number')).toHaveClass('is-bumping');
+
+      act(() => {
+        vi.advanceTimersByTime(520);
+      });
+      expect(entry.container.querySelectorAll('.cell--new')).toHaveLength(0);
+      expect(entry.container.querySelector('.board-frame')).not.toHaveClass('board-frame--capture');
+      expect(entry.container.querySelector('.board')).not.toHaveClass('board--capture');
+      expect(entry.container.querySelector('.hud-card--score .hud-card__number')).not.toHaveClass('is-bumping');
+      entry.cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('skips capture and score bump classes and timers when animations are disabled', () => {
+    vi.useFakeTimers();
+    try {
+      const entry = mount({
+        gameState: createGame({ level: 1 }),
+        animations: false,
+        storage: createMemoryStorage(),
+      });
+      fireEvent.click(entry.container.querySelector('.species-button[data-species="1"]'));
+      expect(entry.controller.getEngineState().capturedCount).toBe(7);
+      expect(entry.container.querySelectorAll('.cell--new')).toHaveLength(0);
+      expect(entry.container.querySelector('.board-frame')).not.toHaveClass('board-frame--capture');
+      expect(entry.container.querySelector('.hud-card--score .hud-card__number')).not.toHaveClass('is-bumping');
+      expect(entry.controller.getUiState().flash).toMatchObject({ kind: 'capture', count: 4 });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('flashes invalid state on palette and board until the timer expires', () => {
+    vi.useFakeTimers();
+    try {
+      const entry = mount({
+        gameState: createGame({ level: 1 }),
+        animations: true,
+        storage: createMemoryStorage(),
+      });
+      act(() => {
+        entry.controller.selectColor(0);
+      });
+      expect(entry.container.querySelector('.palette')).toHaveClass('is-invalid');
+      expect(entry.container.querySelector('.board-frame')).toHaveClass('is-invalid');
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+      expect(entry.container.querySelector('.palette')).not.toHaveClass('is-invalid');
+      expect(entry.container.querySelector('.board-frame')).not.toHaveClass('is-invalid');
+      entry.cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+
+      const quiet = mount({
+        gameState: createGame({ level: 1 }),
+        animations: false,
+        storage: createMemoryStorage(),
+      });
+      callController(() => quiet.controller.selectColor(0));
+      expect(quiet.container.querySelector('.palette')).not.toHaveClass('is-invalid');
+      expect(quiet.container.querySelector('.board-frame')).not.toHaveClass('is-invalid');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears pending capture and flash timers when the controller is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      const entry = mount({
+        gameState: createGame({ level: 1 }),
+        animations: true,
+        storage: createMemoryStorage(),
+      });
+      fireEvent.click(entry.container.querySelector('.species-button[data-species="1"]'));
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      expect(entry.controller.destroy).toBeTypeOf('function');
+      entry.cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('builds an accessible board summary for any board size and beam colour', () => {
+    const game = createGame({ level: 1 });
+    expect(buildBoardSummary(game)).toBe(
+      'Level 1 field, 5 by 5. 3 of 25 aliens aboard. Beam colour Zog.',
+    );
+    expect(
+      buildBoardSummary({ ...game, level: 4, cols: 7, rows: 7, capturedCount: 10, totalAliens: 49, beamColor: 3 }),
+    ).toBe(`Level 4 field, 7 by 7. 10 of 49 aliens aboard. Beam colour ${SPECIES[3].name}.`);
   });
 });
