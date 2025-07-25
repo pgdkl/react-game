@@ -67,10 +67,15 @@ export function focusElement(element) {
     return false;
   }
   try {
-    element.focus();
+    element.focus({ preventScroll: true });
     return true;
   } catch {
-    return false;
+    try {
+      element.focus();
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
