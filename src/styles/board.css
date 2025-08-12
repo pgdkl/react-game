@@ -33,6 +33,11 @@
   white-space: nowrap;
 }
 
+.board-section__beam strong {
+  font-weight: 800;
+  color: var(--text);
+}
+
 .board-section__beam {
   display: inline-flex;
   align-items: center;
