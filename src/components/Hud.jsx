@@ -57,7 +57,7 @@ export function Hud({ game, progress, animations = false }) {
           <span className="hud-card__unit">/ {game.moves}</span>
         </p>
         <p className="hud-card__meta">
-          {lowFuel ? 'Low fuel — make every charge count.' : 'Each charge costs 1 fuel.'}
+          {lowFuel ? 'Low fuel — plan ahead.' : 'Each charge costs 1 fuel.'}
         </p>
       </article>
 
@@ -115,8 +115,8 @@ export function Hud({ game, progress, animations = false }) {
         </p>
         <p className="hud-card__meta">
           {game.streak > 0
-            ? `${game.streak} swarm${game.streak === 1 ? '' : 's'} in a row — keep it going!`
-            : 'Rescue 2+ in a move to multiply points.'}
+            ? `${game.streak} swarm${game.streak === 1 ? '' : 's'} in a row`
+            : 'Rescue 2+ in a move'}
         </p>
       </article>
     </section>
