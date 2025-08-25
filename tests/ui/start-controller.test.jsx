@@ -155,7 +155,7 @@ describe('start overlay', () => {
 });
 
 describe('controller lifecycle', () => {
-  it('controller.start() enters play, clears hints and announces the mission', () => {
+  it('controller.start() enters play and controller helpers update UI flags', () => {
     const { controller, container } = mount();
     let state;
     act(() => {
@@ -165,6 +165,14 @@ describe('controller lifecycle', () => {
     expect(controller.getUiState().overlay).toBeNull();
     expect(container.querySelector('[data-overlay]')).toBeNull();
     expect(screen.getByRole('status').textContent).toMatch(/^Mission 1: First Contact\./);
+
+    const next = callController(() => controller.startLevel(2));
+    expect(next.level).toBe(2);
+    expect(controller.getProgress().highestLevel).toBe(1);
+    expect(screen.getByRole('status').textContent).toMatch(/^Mission 2: Moonbeam\./);
+    const opened = callController(() => controller.openHelp());
+    expect(opened).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'How to play' })).toBeInTheDocument();
   });
 
   it('destroy unmounts, clears root, removes controller and keyboard listener', () => {
@@ -180,15 +188,5 @@ describe('controller lifecycle', () => {
     expect(controller.showHint()).toBeNull();
     expect(controller.openHelp()).toBe(false);
     expect(controller.closeOverlay()).toBe(false);
-  });
-
-  it('keeps update helpers callable via callController', () => {
-    const { controller } = mount();
-    const result = callController(() => controller.startLevel(2));
-    expect(result.level).toBe(2);
-    expect(controller.getProgress().highestLevel).toBe(1);
-    const opened = callController(() => controller.openHelp());
-    expect(opened).toBe(true);
-    expect(screen.getByRole('dialog', { name: 'How to play' })).toBeInTheDocument();
   });
 });

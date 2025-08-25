@@ -130,7 +130,7 @@ describe('gameplay via the species palette', () => {
 });
 
 describe('locked controls and rejected moves', () => {
-  it('ignores clicks on disabled species buttons without flashing or moving', () => {
+  it('ignores disabled buttons while controller.selectColor reports moved for valid charges', () => {
     const { container, controller } = mountPlaying();
     const zog = container.querySelector('.species-button[data-species="0"]');
     expect(zog).toBeDisabled();
@@ -139,12 +139,7 @@ describe('locked controls and rejected moves', () => {
     expect(controller.getEngineState().capturedCount).toBe(3);
     expect(controller.getUiState().flash).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(/Pick a species to charge the homing beam/);
-  });
-
-  it('returns moved true from controller.selectColor for a valid charge', () => {
-    const { controller } = mountPlaying();
-    const result = callController(() => controller.selectColor(1));
-    expect(result).toEqual({ moved: true });
+    expect(callController(() => controller.selectColor(1))).toEqual({ moved: true });
     expect(controller.getEngineState().capturedCount).toBe(7);
   });
 

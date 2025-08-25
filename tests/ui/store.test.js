@@ -257,6 +257,10 @@ describe('attemptColor thunk', () => {
     expect(flashB).toMatchObject({ kind: 'invalid', reason: 'invalid-color', species: null });
     expect(flashB.nonce).toBeGreaterThan(nonceA);
     expect(store.getState().game).toBe(game);
+    const nextA = nextFlashNonce();
+    const nextB = nextFlashNonce();
+    expect(Number.isInteger(nextA)).toBe(true);
+    expect(nextB).toBeGreaterThan(nextA);
   });
 
   it('locks moves before start, under dialogs, when finished and without a game', () => {
@@ -283,12 +287,5 @@ describe('attemptColor thunk', () => {
     const empty = createAppStore();
     expect(empty.dispatch(attemptColor(1))).toEqual({ moved: false, reason: 'not-playing' });
     expect(empty.getState().ui.announcement).toBe('Moves are locked right now.');
-  });
-
-  it('increments flash nonces monotonically', () => {
-    const a = nextFlashNonce();
-    const b = nextFlashNonce();
-    expect(Number.isInteger(a)).toBe(true);
-    expect(b).toBeGreaterThan(a);
   });
 });

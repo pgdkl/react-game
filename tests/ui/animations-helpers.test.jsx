@@ -105,6 +105,13 @@ describe('pure UI helpers', () => {
     expect(pluralize(2, 'species', 'species')).toBe('2 species');
     expect(DEFAULT_STATUS_MESSAGE).toMatch(/Pick a species/);
     expect(captureCellKey(2, 7)).toBe('2:7');
+    const game = createGame({ level: 1 });
+    expect(buildBoardSummary(game)).toBe(
+      'Level 1 field, 5 by 5. 3 of 25 aliens aboard. Beam colour Zog.',
+    );
+    expect(
+      buildBoardSummary({ ...game, level: 4, cols: 7, rows: 7, capturedCount: 10, totalAliens: 49, beamColor: 3 }),
+    ).toBe(`Level 4 field, 7 by 7. 10 of 49 aliens aboard. Beam colour ${SPECIES[3].name}.`);
   });
 
   it('resolves keyboard shortcuts with overlay, modifier and editable rules', () => {
@@ -364,15 +371,5 @@ describe('animation data attributes and timers', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('builds an accessible board summary for any board size and beam colour', () => {
-    const game = createGame({ level: 1 });
-    expect(buildBoardSummary(game)).toBe(
-      'Level 1 field, 5 by 5. 3 of 25 aliens aboard. Beam colour Zog.',
-    );
-    expect(
-      buildBoardSummary({ ...game, level: 4, cols: 7, rows: 7, capturedCount: 10, totalAliens: 49, beamColor: 3 }),
-    ).toBe(`Level 4 field, 7 by 7. 10 of 49 aliens aboard. Beam colour ${SPECIES[3].name}.`);
   });
 });

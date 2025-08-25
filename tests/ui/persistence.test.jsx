@@ -90,23 +90,22 @@ describe('persistence and remounting', () => {
     expect(second.controller.getEngineState().level).toBe(1);
   });
 
-  it('recovers gracefully from corrupt JSON in storage', () => {
-    const storage = createMemoryStorage();
-    storage.setItem(STORAGE_KEY, '{definitely-not-json');
-    const { container, controller } = mount({ storage, animations: false });
-    expect(container.querySelector('[data-stat="start-best"]').textContent).toBe('0');
-    expect(container.querySelector('[data-stat="start-highest"]').textContent).toBe('1');
-    expect(container.querySelector('[data-stat="start-rescued"]').textContent).toBe('0');
+  it('recovers from corrupt JSON and sanitises malformed progress fields', () => {
+    const corruptStorage = createMemoryStorage();
+    corruptStorage.setItem(STORAGE_KEY, '{definitely-not-json');
+    const first = mount({ storage: corruptStorage, animations: false });
+    expect(first.container.querySelector('[data-stat="start-best"]').textContent).toBe('0');
+    expect(first.container.querySelector('[data-stat="start-highest"]').textContent).toBe('1');
+    expect(first.container.querySelector('[data-stat="start-rescued"]').textContent).toBe('0');
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
-    expect(controller.getProgress()).toMatchObject({ bestScore: 0, highestLevel: 1, gamesWon: 0 });
-    const state = callController(() => controller.start());
+    expect(first.controller.getProgress()).toMatchObject({ bestScore: 0, highestLevel: 1, gamesWon: 0 });
+    const state = callController(() => first.controller.start());
     expect(state.level).toBe(1);
-    expect(container.querySelector('[data-overlay]')).toBeNull();
-  });
+    expect(first.container.querySelector('[data-overlay]')).toBeNull();
+    first.cleanup();
 
-  it('sanitises malformed progress fields through the store and start screen', () => {
-    const storage = createMemoryStorage();
-    storage.setItem(
+    const malformedStorage = createMemoryStorage();
+    malformedStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         bestScore: 'lots',
@@ -118,11 +117,11 @@ describe('persistence and remounting', () => {
         injected: 'ignored',
       }),
     );
-    const { container, controller } = mount({ storage, animations: false });
-    expect(container.querySelector('[data-stat="start-best"]').textContent).toBe('0');
-    expect(container.querySelector('[data-stat="start-highest"]').textContent).toBe('1');
-    expect(container.querySelector('[data-stat="start-rescued"]').textContent).toBe('0');
-    expect(controller.getProgress()).toEqual({
+    const second = mount({ storage: malformedStorage, animations: false });
+    expect(second.container.querySelector('[data-stat="start-best"]').textContent).toBe('0');
+    expect(second.container.querySelector('[data-stat="start-highest"]').textContent).toBe('1');
+    expect(second.container.querySelector('[data-stat="start-rescued"]').textContent).toBe('0');
+    expect(second.controller.getProgress()).toEqual({
       bestScore: 0,
       highestLevel: 1,
       lastPlayedLevel: 2,

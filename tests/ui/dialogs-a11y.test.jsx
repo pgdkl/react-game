@@ -56,7 +56,7 @@ describe('help dialog accessibility', () => {
     expect(dialog).toHaveTextContent('Esc');
   });
 
-  it('closes with Got it and restores focus to the header trigger', async () => {
+  it('closes via Got it, Escape or backdrop click and restores trigger focus', async () => {
     const user = userEvent.setup();
     const { container, controller } = mountPlaying();
     const trigger = screen.getByRole('button', { name: 'How to play' });
@@ -66,17 +66,8 @@ describe('help dialog accessibility', () => {
     expect(controller.getUiState().overlay).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(trigger).toBeEnabled();
-    container.querySelectorAll('.species-button').forEach((button) => {
-      if (button.getAttribute('data-species') === '1') {
-        expect(button).toBeEnabled();
-      }
-    });
-  });
+    expect(container.querySelector('.species-button[data-species="1"]')).toBeEnabled();
 
-  it('closes on Escape and backdrop click but not on clicks inside the dialog', async () => {
-    const user = userEvent.setup();
-    const { container } = mountPlaying();
-    const trigger = screen.getByRole('button', { name: 'How to play' });
     await user.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'How to play' });
     await user.click(within(dialog).getByRole('heading', { name: 'How to play' }));
