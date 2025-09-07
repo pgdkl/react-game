@@ -1,0 +1,83 @@
+Aliens Go Home — Credits and Notices
+====================================
+
+Original project
+----------------
+
+Aliens Go Home is a 2025 rebuild of an unfinished 2019 learning prototype
+named `aliens-go-home`, originally created by Prasanga Dhakal.
+
+The 2019 prototype consisted of a Create React App scaffold with React 16,
+Redux and React Redux wired together around a placeholder reducer. Its only
+state was the message "Integrate React and Redux". No game rules, levels,
+tests or licence were included in the original repository.
+
+Licence status of the original work
+-----------------------------------
+
+The original repository contained no LICENSE file and no licence statement in
+its package.json or README. No licence is granted or implied by this project
+for the original 2019 scaffold. Before redistributing, republishing or
+commercially using any part of the original work, verify the terms directly
+with the original author. The 2019 commits remain in the repository history.
+
+What was rebuilt
+----------------
+
+The game engine, levels, solver, scoring, storage helpers, Redux store, React
+components, hooks, styles, tests, scripts and documentation were written for
+the rebuilt version (2023–2025). The interface was modernised from Create
+React App 2.1.8 to Vite 6 with Vitest 2 and React Testing Library, and the
+state layer moved to Redux Toolkit with React 18 and React Redux 9.
+
+The legacy scaffold files (`src/index.js`, `src/App.js`,
+`src/containers/game.js`, `src/reducers/index.js`, `src/index.css`,
+`src/serviceWorker.js`, the stock Create React App README, public HTML and
+"Create React App Sample" manifest) were removed during the rebuild.
+
+Assets
+------
+
+- No original sprites, artwork, fonts or sound files exist in the 2019
+  repository beyond the stock Create React App `public/favicon.ico`.
+- The stock `favicon.ico` was removed. `public/favicon.svg` and the PNG icons
+  in `public/icons/` (192×192, 512×512 and the 180×180 apple-touch-icon) were
+  created specifically for the rebuilt game.
+- All in-game visuals — alien faces, board cells, homing domes, stars, logo
+  and control icons — are drawn with CSS and inline SVG in the application
+  source. The manifest and HTML metadata are project-authored.
+- The updated `public/manifest.json` describes Aliens Go Home for standalone
+  installation.
+- No external fonts, images, icon packs, analytics or CDNs are loaded at
+  runtime; typography uses system font stacks.
+
+Runtime dependencies (MIT)
+--------------------------
+
+- react 18.3.x — MIT
+- react-dom 18.3.x — MIT
+- react-redux 9.1.x — MIT
+- @reduxjs/toolkit 2.5.x — MIT
+
+Development dependencies (MIT)
+------------------------------
+
+- vite 6.x — MIT
+- vitest 2.x — MIT
+- jsdom 25.x — MIT
+- @vitejs/plugin-react 4.x — MIT
+- @testing-library/react 16.x — MIT
+- @testing-library/jest-dom 6.x — MIT
+- @testing-library/user-event 14.x — MIT
+
+Each package's full licence text is distributed with its source in
+`node_modules/`. Transitive dependencies carry their own licences. The MIT
+licence permits reuse, modification and redistribution provided the copyright
+notice and permission notice are retained.
+
+Trademarks and affiliation
+--------------------------
+
+This project is not affiliated with Create React App, Meta, Vercel or the
+maintainers of the dependencies listed above. Product names are used only to
+describe the technology stack.
