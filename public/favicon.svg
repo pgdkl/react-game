@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#3a1f8f"/>
+      <stop offset="55%" stop-color="#1a1048"/>
+      <stop offset="100%" stop-color="#070a1c"/>
+    </radialGradient>
+    <radialGradient id="nebula" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff4fa3" stop-opacity=".55"/>
+      <stop offset="100%" stop-color="#ff4fa3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebula2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4cd8ff" stop-opacity=".5"/>
+      <stop offset="100%" stop-color="#4cd8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="head" cx="42%" cy="32%" r="78%">
+      <stop offset="0%" stop-color="#d8ffe6"/>
+      <stop offset="32%" stop-color="#7ef29d"/>
+      <stop offset="78%" stop-color="#34b86b"/>
+      <stop offset="100%" stop-color="#17683a"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="eye" cx="42%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#3b2a7a"/>
+      <stop offset="100%" stop-color="#0a0820"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="392" cy="120" r="150" fill="url(#nebula)"/>
+  <circle cx="112" cy="410" r="170" fill="url(#nebula2)"/>
+  <g fill="#ffffff">
+    <circle cx="92" cy="96" r="5" opacity=".85"/>
+    <circle cx="150" cy="58" r="3" opacity=".6"/>
+    <circle cx="408" cy="70" r="4" opacity=".75"/>
+    <circle cx="444" cy="168" r="3" opacity=".6"/>
+    <circle cx="64" cy="204" r="4" opacity=".65"/>
+    <circle cx="432" cy="394" r="5" opacity=".8"/>
+    <circle cx="76" cy="428" r="3" opacity=".55"/>
+    <circle cx="150" cy="460" r="2.5" opacity=".5"/>
+    <circle cx="380" cy="456" r="2.5" opacity=".5"/>
+  </g>
+  <!-- antennae -->
+  <g fill="none" stroke="#7ef29d" stroke-width="18" stroke-linecap="round">
+    <path d="M196 154 Q176 96 142 82"/>
+    <path d="M316 154 Q336 96 370 82"/>
+  </g>
+  <circle cx="138" cy="80" r="20" fill="#ffd166" stroke="#966006" stroke-width="8"/>
+  <circle cx="374" cy="80" r="20" fill="#ff7c95" stroke="#9e2142" stroke-width="8"/>
+  <!-- alien head -->
+  <g filter="url(#glow)">
+    <path d="M256 132 C358 132 432 208 432 300 C432 392 356 448 256 448 C156 448 80 392 80 300 C80 208 154 132 256 132 Z" fill="url(#head)" stroke="#114d2c" stroke-width="16"/>
+  </g>
+  <ellipse cx="196" cy="216" rx="94" ry="66" fill="url(#shine)" opacity=".7" transform="rotate(-18 196 216)"/>
+  <!-- eyes -->
+  <g>
+    <ellipse cx="186" cy="296" rx="50" ry="62" fill="url(#eye)" transform="rotate(-12 186 296)"/>
+    <ellipse cx="326" cy="296" rx="50" ry="62" fill="url(#eye)" transform="rotate(12 326 296)"/>
+    <ellipse cx="170" cy="274" rx="15" ry="21" fill="#ffffff" opacity=".92" transform="rotate(-12 170 274)"/>
+    <ellipse cx="310" cy="274" rx="15" ry="21" fill="#ffffff" opacity=".92" transform="rotate(12 310 274)"/>
+    <circle cx="204" cy="322" r="7" fill="#b58cff" opacity=".9"/>
+    <circle cx="344" cy="322" r="7" fill="#b58cff" opacity=".9"/>
+  </g>
+  <!-- smile -->
+  <path d="M208 380 Q256 414 304 380" fill="none" stroke="#114d2c" stroke-width="14" stroke-linecap="round"/>
+  <!-- cheeks -->
+  <ellipse cx="128" cy="360" rx="26" ry="16" fill="#ff7c95" opacity=".55"/>
+  <ellipse cx="384" cy="360" rx="26" ry="16" fill="#ff7c95" opacity=".55"/>
+</svg>
