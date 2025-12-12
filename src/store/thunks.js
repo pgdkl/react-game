@@ -88,7 +88,6 @@ export const attemptColor = (color) => (dispatch, getState) => {
     return { moved: false, reason };
   }
   const next = result.state;
-  dispatch(gameReplaced(next));
   const events = Array.isArray(next.lastEvents) ? next.lastEvents : [];
   const beamEvent = events.find((event) => event && event.type === 'beam');
   const species = speciesFor(color) || speciesFor(next.beamColor);
