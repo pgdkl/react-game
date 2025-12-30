@@ -37,11 +37,11 @@ npm test             # Vitest: 24 files, 367 tests
 npm run test:watch   # watch mode
 npm run build        # production bundle in dist/
 npm run preview      # serve the built bundle locally
-npm run smoke        # browser smoke test; run after `npm run build`
+npm run smoke        # 30-check browser smoke test; run after `npm run build`
 ./scripts/check.sh   # npm test followed by npm run build (also `npm run check`)
 ```
 
-`npm run smoke` serves `dist/` and drives a locally installed headless Chrome or Chromium over the DevTools Protocol. It skips with exit code 0 when no compatible browser is available.
+`npm run smoke` serves `dist/` and drives a locally installed headless Chrome or Chromium over the DevTools Protocol through 30 PASS/FAIL checks (start dialog, hinted play to a win, saved progress, Next Level, undo, Help/Escape, keyboard shortcuts, level chooser, restart, manifest/icons and mobile overflow). It skips with exit code 0 when no compatible browser is available.
 
 ## Levels and scoring at a glance
 

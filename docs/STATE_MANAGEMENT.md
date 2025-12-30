@@ -68,7 +68,7 @@ Re-exports the slice selectors and adds:
    - anything else (`'invalid-color'`, `'not-playing'`) → `That beam can't be charged right now.`
 
    It dispatches an invalid `flashSet` (with `species` only when the colour resolved to a known species) and `announcementSet(message)`, then returns `{ moved: false, reason }`. No fuel is spent.
-4. **Valid path.** Replaces `game` via `gameReplaced(next)`. From the new `lastEvents` it reads the `beam` event for `count`, `points` and `streak` (falling back to `next.streak`). It builds the message:
+4. **Valid path.** Replaces `game` with one `gameReplaced(next)` dispatch. From the new `lastEvents` it reads the `beam` event for `count`, `points` and `streak` (falling back to `next.streak`). It builds the message:
 
    `Rescued <count> <Name><s?> for <points> points. Fuel <movesLeft> left. Score <score>.`
 

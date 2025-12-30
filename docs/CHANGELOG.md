@@ -52,6 +52,10 @@ The 2019 Create React App + Redux learning scaffold was rebuilt into a complete,
 - Replaced the stock Create React App HTML, manifest and README with project-specific versions.
 - Expanded `package.json` scripts and converted the package to `"type": "module"` with a project description.
 
+### Fixed
+
+- `attemptColor` now replaces the game state with a single `gameReplaced(next)` dispatch per valid move instead of dispatching the same state twice before clearing hints and posting feedback.
+
 ### Removed
 
 - Legacy CRA scaffold source files: `src/index.js`, `src/App.js`, `src/containers/game.js`, `src/reducers/index.js`, `src/index.css` and the unused `src/serviceWorker.js`.

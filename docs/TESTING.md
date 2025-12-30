@@ -99,7 +99,7 @@ const view = mount({ gameState: won, animations: false });
 
 ## Browser smoke test
 
-`npm run smoke` runs `scripts/smoke.mjs`. Run `npm run build` first; the script serves `dist/`, starts a locally installed headless Chrome or Chromium and drives it over the Chrome DevTools Protocol. If no compatible browser is found it prints a skip message and exits with code 0.
+`npm run smoke` runs `scripts/smoke.mjs`. Run `npm run build` first; the script serves `dist/`, starts a locally installed headless Chrome or Chromium and drives it over the Chrome DevTools Protocol. It runs 30 PASS/FAIL checks and exits non-zero if any check fails. If no compatible browser is found it prints a skip message and exits with code 0.
 
 Checks performed against the built app:
 
